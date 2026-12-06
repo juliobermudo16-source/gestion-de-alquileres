@@ -1,0 +1,101 @@
+{% extends "panel/base.html" %}
+{% load rentaandes %}
+
+{% block titulo %}Propiedades{% endblock %}
+
+{% block contenido %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+  <div>
+    <h1 class="font-headline text-headline-md sm:text-headline-lg text-light-on-surface">Propiedades y ficha de unidad</h1>
+    <p class="font-body text-body-md text-light-on-surface-variant mt-1">Cartera inmobiliaria administrada.</p>
+  </div>
+  <a href="{% url 'admin:contratos_propiedad_add' %}" class="inline-flex items-center gap-1.5 rounded bg-light-primary text-light-on-primary px-4 py-2.5 font-body text-label-lg hover:bg-light-primary-container self-start">
+    <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span><span>Nueva propiedad</span>
+  </a>
+</div>
+
+{% if not filas and not q %}
+  {% include "rentaandes/_vacio.html" with icono="apartment" titulo="No hay propiedades registradas" texto="Agrega la primera propiedad con el botón «Nueva propiedad»." %}
+{% else %}
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <section class="lg:col-span-7 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-5 flex flex-col gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <h2 class="font-headline text-title-lg text-light-on-surface">Listado de propiedades</h2>
+      <form method="get">
+        <input name="q" type="search" value="{{ q }}" placeholder="Filtrar por unidad o distrito" class="rounded border border-light-outline bg-light-surface-container-lowest px-3 py-2 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20">
+      </form>
+    </div>
+
+    <div class="flex flex-col gap-2.5">
+      {% for fila in filas %}{% with p=fila.propiedad %}
+      <a href="?p={{ p.pk }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+         class="w-full text-left rounded p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 {% if elegida.propiedad.pk == p.pk %}border-2 border-light-primary bg-light-secondary-container/35{% else %}border border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low{% endif %}">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-headline text-title-md text-light-on-surface">{{ p.etiqueta }}</span>
+            {% if p.activa %}{% insignia fila.estado %}{% else %}{% insignia "inactivo" texto="De baja" %}{% endif %}
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-variant mt-1">
+            {% if p.nombre %}{{ p.direccion }}{% if p.distrito %}, {{ p.distrito }}{% endif %} · {% elif p.distrito %}{{ p.distrito }} · {% endif %}{% if fila.contrato %}Inquilino: {{ fila.contrato.inquilino.nombre }}{% else %}Sin inquilino{% endif %}
+          </p>
+        </div>
+        <span class="font-headline text-title-md text-light-on-surface tabular-nums">{{ fila.renta|soles }}</span>
+      </a>
+      {% endwith %}{% empty %}
+        <p class="font-body text-body-md text-light-on-surface-variant">Ninguna propiedad coincide con «{{ q }}».</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if elegida %}{% with p=elegida.propiedad c=elegida.contrato %}
+  <aside class="lg:col-span-5 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-5 sm:p-6 flex flex-col gap-5 lg:sticky lg:top-24">
+    <div class="flex items-start justify-between gap-3 border-b border-light-outline-variant pb-4">
+      <div>
+        <span class="font-body text-label-md text-light-on-surface-variant">Ficha de propiedad</span>
+        <h2 class="font-headline text-headline-md text-light-on-surface mt-0.5">{{ p.etiqueta }}</h2>
+        <p class="font-body text-body-sm text-light-on-surface-variant mt-1">{{ p.direccion }}{% if p.distrito %}, {{ p.distrito }}{% endif %}</p>
+      </div>
+      {% insignia elegida.estado %}
+    </div>
+
+    <dl class="grid grid-cols-2 gap-4">
+      <div>
+        <dt class="font-body text-label-md text-light-on-surface-variant">Propietario</dt>
+        <dd class="font-body text-body-md text-light-on-surface mt-0.5">{{ p.propietario.nombre }}</dd>
+      </div>
+      <div>
+        <dt class="font-body text-label-md text-light-on-surface-variant">Inquilino actual</dt>
+        <dd class="font-body text-body-md text-light-on-surface mt-0.5">{% if c %}{{ c.inquilino.nombre }}{% else %}Sin asignar{% endif %}</dd>
+      </div>
+      <div>
+        <dt class="font-body text-label-md text-light-on-surface-variant">Renta mensual</dt>
+        <dd class="font-headline text-title-md text-light-on-surface tabular-nums mt-0.5">{{ elegida.renta|soles }}</dd>
+      </div>
+      <div>
+        <dt class="font-body text-label-md text-light-on-surface-variant">Distrito</dt>
+        <dd class="font-body text-body-md text-light-on-surface mt-0.5">{{ p.distrito|default:"—" }}</dd>
+      </div>
+      <div class="col-span-2">
+        <dt class="font-body text-label-md text-light-on-surface-variant">Vigencia contrato</dt>
+        <dd class="font-body text-body-md text-light-on-surface tabular-nums mt-0.5">
+          {% if c %}{{ c.fecha_inicio|date:"d/m/Y" }} – {{ c.fecha_fin|date:"d/m/Y" }}{% elif elegida.ultimo_contrato %}Último contrato: {{ elegida.ultimo_contrato.fecha_inicio|date:"d/m/Y" }} – {{ elegida.ultimo_contrato.fecha_fin|date:"d/m/Y" }}{% else %}Lista para entrega{% endif %}
+        </dd>
+      </div>
+    </dl>
+
+    <div class="pt-3 border-t border-light-outline-variant flex flex-wrap gap-3">
+      {% with contrato_ficha=c|default:elegida.ultimo_contrato %}
+      {% if contrato_ficha %}
+        <a href="{% url 'panel:contrato' contrato_ficha.pk %}" class="flex-1 text-center rounded bg-light-primary text-light-on-primary px-4 py-2.5 font-body text-label-lg hover:bg-light-primary-container">Ver contrato</a>
+        <a href="{% url 'panel:inquilino' contrato_ficha.inquilino_id %}" class="flex-1 text-center rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface px-4 py-2.5 font-body text-label-lg hover:bg-light-surface-container-low">Ficha inquilino</a>
+      {% else %}
+        <a href="{% url 'admin:contratos_contrato_add' %}?propiedad={{ p.pk }}" class="flex-1 text-center rounded bg-light-primary text-light-on-primary px-4 py-2.5 font-body text-label-lg hover:bg-light-primary-container">Registrar contrato</a>
+      {% endif %}
+      {% endwith %}
+      <a href="{% url 'admin:contratos_propiedad_change' p.pk %}" class="flex-1 text-center rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface px-4 py-2.5 font-body text-label-lg hover:bg-light-surface-container-low">Editar datos</a>
+    </div>
+  </aside>
+  {% endwith %}{% endif %}
+</div>
+{% endif %}
+{% endblock %}

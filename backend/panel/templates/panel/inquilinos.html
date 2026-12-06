@@ -1,0 +1,55 @@
+{% extends "panel/base.html" %}
+{% load rentaandes %}
+
+{% block titulo %}Inquilinos{% endblock %}
+
+{% block contenido %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+  <div>
+    <h1 class="font-headline text-headline-md sm:text-headline-lg text-light-on-surface">Inquilinos</h1>
+    <p class="font-body text-body-md text-light-on-surface-variant mt-1">Deuda al día de hoy y unidad que ocupa cada inquilino.</p>
+  </div>
+  <a href="{% url 'admin:contratos_inquilino_add' %}" class="inline-flex items-center gap-1.5 rounded bg-light-primary text-light-on-primary px-4 py-2.5 font-body text-label-lg hover:bg-light-primary-container self-start">
+    <span class="material-symbols-outlined text-title-md" aria-hidden="true">person_add</span><span>Nuevo inquilino</span>
+  </a>
+</div>
+
+{% if not filas and not q %}
+  {% include "rentaandes/_vacio.html" with icono="group" titulo="Todavía no hay inquilinos" texto="Registra un inquilino y luego su contrato." %}
+{% else %}
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-5 sm:p-6 flex flex-col gap-4">
+  <form method="get" class="flex justify-end">
+    <input name="q" type="search" value="{{ q }}" placeholder="Nombre o documento" class="rounded border border-light-outline bg-light-surface-container-lowest px-3 py-2 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20">
+  </form>
+  <div class="overflow-x-auto">
+    <table class="w-full text-left border-collapse">
+      <thead>
+        <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
+          <th class="py-3 pr-4 font-body text-label-md">Inquilino</th>
+          <th class="py-3 px-4 font-body text-label-md">Documento</th>
+          <th class="py-3 px-4 font-body text-label-md">Unidad</th>
+          <th class="py-3 px-4 font-body text-label-md">Acceso al portal</th>
+          <th class="py-3 pl-4 font-body text-label-md text-right">Deuda total</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-light-outline-variant">
+        {% for fila in filas %}{% with i=fila.inquilino %}
+        <tr>
+          <td class="py-3.5 pr-4 font-body text-body-md">
+            <a href="{% url 'panel:inquilino' i.pk %}" class="font-semibold text-light-primary hover:underline">{{ i.nombre }}</a>
+            {% if not i.activo %} {% insignia "inactivo" %}{% endif %}
+          </td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface tabular-nums">{{ i.documento }}</td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface">{% if fila.contrato %}{{ fila.contrato.propiedad.etiqueta }}{% else %}<span class="text-light-on-surface-variant">Sin contrato vigente</span>{% endif %}</td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface-variant">{% if i.usuario_id %}Usuario: {{ i.usuario.username }}{% else %}Sin acceso{% endif %}</td>
+          <td class="py-3.5 pl-4 font-body text-body-md tabular-nums text-right {% if fila.deuda > 0 %}text-light-error font-semibold{% else %}text-light-on-surface{% endif %}">{{ fila.deuda|soles }}</td>
+        </tr>
+        {% endwith %}{% empty %}
+        <tr><td colspan="5" class="py-4 font-body text-body-md text-light-on-surface-variant">Ningún inquilino coincide con «{{ q }}».</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

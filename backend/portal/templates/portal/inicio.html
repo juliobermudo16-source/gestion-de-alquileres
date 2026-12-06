@@ -1,29 +1,92 @@
 {% extends "portal/base.html" %}
+{% load rentaandes %}
+
+{% block titulo %}Mi cuenta{% endblock %}
+
 {% block contenido %}
-<h1>Hola, {{ inquilino.nombre }}</h1>
-<p>Saldo pendiente: <strong>{{ saldo_texto }}</strong> <small>(sin mora)</small></p>
+<div>
+  <h1 class="font-headline text-headline-md sm:text-headline-lg text-light-on-surface">Hola, {{ inquilino.nombre }}</h1>
+  <p class="font-body text-body-md text-light-on-surface-variant mt-1">
+    {% if contrato %}{{ contrato.propiedad.etiqueta }}{% if contrato.propiedad.nombre %} · {{ contrato.propiedad.direccion }}{% endif %}{% if contrato.propiedad.distrito %}, {{ contrato.propiedad.distrito }}{% endif %} · Contrato {% if contrato.fecha_fin >= hoy %}vigente hasta{% else %}finalizado el{% endif %} {{ contrato.fecha_fin|date:"d/m/Y" }}{% else %}Todavía no tienes un contrato registrado.{% endif %}
+  </p>
+</div>
 
-<h2>Cuotas abiertas</h2>
-{% if cuotas_abiertas %}
-<table>
-  <thead><tr><th>Propiedad</th><th>Período</th><th>Vence</th><th>Saldo</th></tr></thead>
-  <tbody>
-  {% for fila in cuotas_abiertas %}
-    <tr>
-      <td>{{ fila.cuota.contrato.propiedad.direccion }}</td>
-      <td>{{ fila.cuota.mes }}/{{ fila.cuota.anio }}</td>
-      <td>{{ fila.cuota.fecha_vencimiento|date:"d/m/Y" }}</td>
-      <td>S/ {{ fila.saldo|floatformat:2 }}</td>
-    </tr>
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+  <div class="flex flex-col gap-1.5">
+    <span class="font-body text-label-md text-light-on-surface-variant">Deuda actual{% if proxima %} (cuota {{ proxima.cuota.mes|stringformat:"02d" }}/{{ proxima.cuota.anio }}{% if cuotas_abiertas|length > 1 %} y {{ cuotas_abiertas|length|add:"-1" }} más{% endif %}){% endif %}</span>
+    <p class="font-headline text-display-sm-mobile sm:text-display-sm text-light-on-surface tabular-nums">{{ saldo_texto }}</p>
+    <p class="font-body text-body-sm text-light-on-surface-variant">
+      {% if proxima %}Vencimiento: {{ proxima.cuota.fecha_vencimiento|date:"d/m/Y" }} · {% endif %}Pago en línea solo por transferencia bancaria a {{ cuenta }}.
+    </p>
+    {% if mora > 0 %}
+      <p class="font-body text-body-sm text-light-error">Interés por mora acumulado a hoy: {{ mora|soles }} (se suma por cada mes completo de atraso).</p>
+    {% endif %}
+    {% if en_validacion %}
+      <p class="font-body text-body-sm text-light-warning">Tienes {{ en_validacion }} pago{{ en_validacion|pluralize }} reportado{{ en_validacion|pluralize }} pendiente{{ en_validacion|pluralize }} de validación: el saldo se actualiza cuando la inmobiliaria lo confirma.</p>
+    {% endif %}
+  </div>
+  {% if saldo_total > 0 %}
+  <a href="{% url 'portal:reportar' %}" class="inline-flex items-center justify-center gap-2 rounded bg-light-primary text-light-on-primary px-6 py-3 font-body text-label-lg hover:bg-light-primary-container shrink-0">
+    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">account_balance</span><span>Pagar por transferencia</span>
+  </a>
+  {% else %}
+  <span class="inline-flex items-center gap-2 rounded bg-light-success-container text-light-on-success-container px-4 py-2 font-body text-label-lg shrink-0">
+    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">task_alt</span><span>Estás al día</span>
+  </span>
+  {% endif %}
+</section>
+
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-6 flex flex-col gap-4">
+  <h2 class="font-headline text-title-lg text-light-on-surface">Mis cuotas</h2>
+  {% if cuotas %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-left border-collapse">
+      <thead>
+        <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
+          <th class="py-3 pr-4 font-body text-label-md">Período</th>
+          <th class="py-3 px-4 font-body text-label-md">Vencimiento</th>
+          <th class="py-3 px-4 font-body text-label-md">Importe</th>
+          <th class="py-3 px-4 font-body text-label-md">Saldo</th>
+          <th class="py-3 px-4 font-body text-label-md">Estado</th>
+          <th class="py-3 pl-4 font-body text-label-md text-right">Acción</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-light-outline-variant">
+        {% for fila in cuotas %}{% with cuota=fila.cuota %}
+        <tr>
+          <td class="py-3.5 pr-4 font-body text-body-md text-light-on-surface">{{ cuota.mes|nombre_mes }} {{ cuota.anio }}</td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface tabular-nums">{{ cuota.fecha_vencimiento|date:"d/m/Y" }}</td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface tabular-nums">{{ cuota.importe|soles }}</td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface font-semibold tabular-nums">{{ fila.saldo|soles }}</td>
+          <td class="py-3.5 px-4">{% insignia fila.estado %}</td>
+          <td class="py-3.5 pl-4 text-right">
+            {% if fila.saldo > 0 %}<a href="{% url 'portal:reportar' %}" class="font-body text-label-md text-light-primary hover:underline">Pagar por transferencia</a>{% else %}<span class="font-body text-body-sm text-light-on-surface-variant">Pagada</span>{% endif %}
+          </td>
+        </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="rounded border border-dashed border-light-outline-variant p-4 font-body text-body-md text-light-on-surface-variant">Todavía no se emitieron cuotas. Cuando se emita la siguiente aparecerá aquí.</p>
+  {% endif %}
+</section>
+
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-6 flex flex-col gap-3">
+  <div class="flex items-center justify-between gap-3">
+    <h2 class="font-headline text-title-lg text-light-on-surface">Mis reclamos de mantenimiento</h2>
+    <a href="{% url 'portal:reclamos' %}" class="font-body text-label-md text-light-primary hover:underline">Nuevo reclamo</a>
+  </div>
+  {% for reclamo in reclamos %}
+  <div class="rounded border border-light-outline-variant bg-light-surface-container-low p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div>
+      <span class="font-headline text-title-md text-light-on-surface">REC-{{ reclamo.pk|stringformat:"03d" }} · {{ reclamo.descripcion|truncatechars:70 }}</span>
+      <p class="font-body text-body-sm text-light-on-surface-variant mt-0.5">Registrado el {{ reclamo.fecha|date:"d/m/Y" }}</p>
+    </div>
+    <div class="self-start sm:self-center">{% insignia reclamo.estado %}</div>
+  </div>
+  {% empty %}
+    <p class="font-body text-body-md text-light-on-surface-variant">No tienes reclamos abiertos.</p>
   {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<p>No tenés cuotas pendientes.</p>
-{% endif %}
-
-<h2>Cómo pagar</h2>
-<p>Transferí el importe exacto a la cuenta: <strong>{{ cuenta }}</strong>.</p>
-<p>Luego reportá la transferencia con el número de operación. El pago queda pendiente hasta que la inmobiliaria lo valide.</p>
-<p><a href="{% url 'portal:reportar' %}">Reportar transferencia</a></p>
+</section>
 {% endblock %}

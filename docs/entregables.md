@@ -9,8 +9,8 @@ Estado al 2026-12-06. Leyenda: **Borrador** = redactado y pendiente de revisión
 | 3 | Arquitectura de bajo y alto nivel | [03-arquitectura](03-arquitectura/) y [ADR](03-arquitectura/adr/) | Borrador (ADR en propuesta) |
 | 4 | Desarrollo basado en SDD | [specs](specs/) | Avance local: 9 funcionalidades con spec, tareas y pruebas (cobranza, pagos, tarea diaria, contratos, liquidaciones, PDF, reclamos, portal, comprobantes) |
 | 5 | Pruebas unitarias e integración | Criterios en RF y RNF-22 | Avance local: 102 pruebas del backend en verde. Falta medir cobertura (RNF-22: ≥ 80 % en cálculo) |
-| 6 | Pruebas End to End | Criterios en casos de uso (UC) | Pendiente (requiere interfaz de Stitch) |
-| 7 | Interfaz y experiencia de usuario | [Prompts y estado en Stitch](04-diseno-ui/pantallas.md), RNF-18 a RNF-21 | Avance: pantalla de ingreso implementada desde Stitch ([spec](specs/ingreso-portal/spec.md)); faltan las demás pantallas |
+| 6 | Pruebas End to End | Criterios en casos de uso (UC) | Pendiente (la interfaz ya está; falta automatizar los recorridos en navegador) |
+| 7 | Interfaz y experiencia de usuario | [Prompts y estado en Stitch](04-diseno-ui/pantallas.md), RNF-18 a RNF-21 | Avance: las nueve pantallas de Stitch implementadas (panel en `/panel/`, portal en `/portal/`) y revisadas en navegador con `cargar_demo`; falta la revisión de accesibilidad (RNF-18 a RNF-21) |
 | 8 | Escalabilidad del frontend y backend | [9.7 Escalado](03-arquitectura/02-arquitectura-bajo-nivel.md) y RNF-15, RNF-16 | Preliminar |
 | 9 | Escalabilidad de base de datos | [9.3 Modelo físico](03-arquitectura/02-arquitectura-bajo-nivel.md) y RNF-17 | Preliminar |
 | 10 | Dominio o subdominio, DNS y CDN | Cloudflare (DNS, proxy, TLS, WAF), [ADR-006](03-arquitectura/adr/ADR-006-servicios-gratuitos.md) | Preliminar; diferido hasta el despliegue (se trabaja en local primero) |

@@ -1,0 +1,147 @@
+{% extends "panel/base.html" %}
+{% load rentaandes %}
+
+{% block titulo %}Panel del administrador{% endblock %}
+
+{% block contenido %}
+<div>
+  <h1 class="font-headline text-headline-md sm:text-headline-lg text-light-on-surface">Panel del administrador</h1>
+  <p class="font-body text-body-md text-light-on-surface-variant mt-1">Resumen de cobranzas, morosidad y comprobantes pendientes al {{ hoy|date:"d/m/Y" }}.</p>
+</div>
+
+<section aria-label="Indicadores principales" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+  <article class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-5 flex flex-col gap-2">
+    <div class="flex items-center justify-between">
+      <span class="font-body text-label-md text-light-on-surface-variant">Cobrado del mes</span>
+      <span class="material-symbols-outlined text-title-lg text-light-success" aria-hidden="true">payments</span>
+    </div>
+    <p class="font-headline text-headline-lg text-light-on-surface tabular-nums">{{ cobrado_mes|soles }}</p>
+    <span class="font-body text-body-sm text-light-on-surface-variant">{{ cobradas }} de {{ cuotas_mes }} cuotas de {{ hoy.month|nombre_mes|lower }} cobradas</span>
+  </article>
+  <article class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-5 flex flex-col gap-2">
+    <div class="flex items-center justify-between">
+      <span class="font-body text-label-md text-light-on-surface-variant">Saldo en mora</span>
+      <span class="material-symbols-outlined text-title-lg text-light-error" aria-hidden="true">warning</span>
+    </div>
+    <p class="font-headline text-headline-lg {% if saldo_mora %}text-light-error{% else %}text-light-on-surface{% endif %} tabular-nums">{{ saldo_mora|soles }}</p>
+    <span class="font-body text-body-sm text-light-on-surface-variant">{{ contratos_con_atraso }} contrato{{ contratos_con_atraso|pluralize }} con atraso vigente</span>
+  </article>
+  <article class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-5 flex flex-col gap-2">
+    <div class="flex items-center justify-between">
+      <span class="font-body text-label-md text-light-on-surface-variant">Ocupación</span>
+      <span class="material-symbols-outlined text-title-lg text-light-primary" aria-hidden="true">domain</span>
+    </div>
+    <p class="font-headline text-headline-lg text-light-on-surface tabular-nums">{% if ocupacion is not None %}{{ ocupacion|floatformat:1 }} %{% else %}—{% endif %}</p>
+    <span class="font-body text-body-sm text-light-on-surface-variant">{{ alquiladas }} de {{ total_activas }} unidades alquiladas</span>
+  </article>
+</section>
+
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-5 sm:p-6 flex flex-col gap-4">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <div>
+      <h2 class="font-headline text-title-lg text-light-on-surface">Cola de comprobantes</h2>
+      <p class="font-body text-body-sm text-light-on-surface-variant">Transferencias bancarias en estado Pendiente de validación.</p>
+    </div>
+    <span class="inline-flex items-center gap-1.5 rounded {% if cola %}bg-light-warning-container text-light-on-warning-container{% else %}bg-light-surface-container text-light-on-surface-variant{% endif %} px-3 py-1 font-body text-label-md self-start">
+      <span class="material-symbols-outlined text-body-md" aria-hidden="true">schedule</span>
+      <span>{{ cola|length }} pendiente{{ cola|length|pluralize }}</span>
+    </span>
+  </div>
+
+  {% if cola %}
+  <div class="flex flex-col gap-3">
+    {% for item in cola %}{% with pago=item.pago %}
+    <article class="rounded border border-light-outline-variant bg-light-surface-container-low p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex flex-col gap-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="{% url 'panel:inquilino' pago.contrato.inquilino_id %}" class="font-headline text-title-md text-light-primary hover:underline">{{ pago.contrato.inquilino.nombre }}</a>
+          <span class="font-body text-body-sm text-light-on-surface-variant">· {{ pago.contrato.propiedad.etiqueta }}</span>
+          {% insignia pago.estado %}
+        </div>
+        <p class="font-body text-body-md text-light-on-surface tabular-nums">
+          Importe: <strong>{{ pago.importe|soles }}</strong> · Operación N.º {{ pago.numero_operacion }} · Fecha: {{ pago.fecha|date:"d/m/Y" }}
+        </p>
+        {% if item.comprobante_url %}
+          <a href="{{ item.comprobante_url }}" class="inline-flex items-center gap-1 font-body text-label-md text-light-primary hover:underline self-start">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">attach_file</span>Ver comprobante
+          </a>
+        {% else %}
+          <span class="font-body text-body-sm text-light-on-surface-variant">Sin comprobante adjunto</span>
+        {% endif %}
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <form method="post" action="{% url 'panel:pago_confirmar' pago.pk %}">{% csrf_token %}
+          <button type="submit" class="inline-flex items-center gap-1.5 rounded bg-light-primary text-light-on-primary px-4 py-2 font-body text-label-lg hover:bg-light-primary-container">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">check</span><span>Confirmar</span>
+          </button>
+        </form>
+        <form method="post" action="{% url 'panel:pago_rechazar' pago.pk %}" onsubmit="return confirm('¿Rechazar el comprobante de {{ pago.contrato.inquilino.nombre|escapejs }}?');">{% csrf_token %}
+          <button type="submit" class="inline-flex items-center gap-1.5 rounded border border-light-error bg-light-surface-container-lowest text-light-error px-4 py-2 font-body text-label-lg hover:bg-light-error-container">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span><span>Rechazar</span>
+          </button>
+        </form>
+      </div>
+    </article>
+    {% endwith %}{% endfor %}
+  </div>
+  {% else %}
+    <p class="rounded border border-dashed border-light-outline-variant p-4 font-body text-body-md text-light-on-surface-variant">No hay comprobantes pendientes de validación.</p>
+  {% endif %}
+</section>
+
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-5 sm:p-6 flex flex-col gap-4">
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div>
+      <h2 class="font-headline text-title-lg text-light-on-surface">Cuotas vencidas</h2>
+      <p class="font-body text-body-sm text-light-on-surface-variant">Filtra por distrito o búsqueda de inquilino y propiedad.</p>
+    </div>
+    <form method="get" class="flex flex-col sm:flex-row gap-3 sm:items-end">
+      <label class="flex flex-col gap-1">
+        <span class="font-body text-label-md text-light-on-surface">Distrito</span>
+        <select name="distrito" onchange="this.form.submit()" class="rounded border border-light-outline bg-light-surface-container-lowest px-3 py-2 font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20">
+          <option value="">Todos los distritos</option>
+          {% for d in distritos %}<option value="{{ d }}"{% if d == distrito %} selected{% endif %}>{{ d }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="font-body text-label-md text-light-on-surface">Buscar</span>
+        <input name="q" type="search" value="{{ q }}" placeholder="Inquilino o unidad" class="rounded border border-light-outline bg-light-surface-container-lowest px-3 py-2 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20">
+      </label>
+      <button type="submit" class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-4 py-2 font-body text-label-lg text-light-on-surface hover:bg-light-surface-container-low">Filtrar</button>
+    </form>
+  </div>
+
+  {% if vencidas %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-left border-collapse">
+      <thead>
+        <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
+          <th class="py-3 pr-4 font-body text-label-md">Inquilino</th>
+          <th class="py-3 px-4 font-body text-label-md">Propiedad</th>
+          <th class="py-3 px-4 font-body text-label-md">Vencimiento</th>
+          <th class="py-3 px-4 font-body text-label-md">Saldo + Mora</th>
+          <th class="py-3 px-4 font-body text-label-md">Estado</th>
+          <th class="py-3 pl-4 font-body text-label-md text-right">Acción</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-light-outline-variant">
+        {% for fila in vencidas %}{% with cuota=fila.cuota %}
+        <tr>
+          <td class="py-3.5 pr-4 font-body text-body-md"><a href="{% url 'panel:inquilino' cuota.contrato.inquilino_id %}" class="font-semibold text-light-primary hover:underline">{{ cuota.contrato.inquilino.nombre }}</a></td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface">{{ cuota.contrato.propiedad.etiqueta }}{% if cuota.contrato.propiedad.distrito %} · {{ cuota.contrato.propiedad.distrito }}{% endif %}</td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface tabular-nums">{{ cuota.fecha_vencimiento|date:"d/m/Y" }}</td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface tabular-nums">{{ fila.exigible|soles }}</td>
+          <td class="py-3.5 px-4">{% insignia "vencida" texto=fila.texto_atraso %}</td>
+          <td class="py-3.5 pl-4 text-right">
+            <a href="{% url 'panel:cuotas' %}?anio={{ cuota.anio }}&mes={{ cuota.mes }}&pagar={{ cuota.pk }}" class="font-body text-label-md text-light-primary hover:underline">Registrar pago</a>
+          </td>
+        </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="rounded border border-dashed border-light-outline-variant p-4 font-body text-body-md text-light-on-surface-variant">{% if q or distrito %}Ninguna cuota vencida coincide con el filtro.{% else %}No hay cuotas vencidas con saldo. La cartera está al día.{% endif %}</p>
+  {% endif %}
+</section>
+{% endblock %}

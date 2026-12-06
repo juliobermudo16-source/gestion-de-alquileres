@@ -1,20 +1,15 @@
-<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titulo %}Portal del inquilino{% endblock %}</title>
-</head>
-<body>
-  <header>
-    <nav>
-      <a href="{% url 'portal:inicio' %}">Inicio</a> ·
-      <a href="{% url 'portal:reportar' %}">Reportar pago</a> ·
-      <a href="{% url 'portal:pagos' %}">Mis pagos</a> ·
-      <a href="{% url 'portal:reclamos' %}">Mis reclamos</a> ·
-      <form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button>Salir</button></form>
-    </nav>
-  </header>
-  <main>{% block contenido %}{% endblock %}</main>
-</body>
-</html>
+{% extends "rentaandes/base.html" %}
+{% load rentaandes %}
+
+{% block titulo %}Portal del inquilino{% endblock %}
+{% block url_inicio %}{% url 'portal:inicio' %}{% endblock %}
+{% block ancho_cabecera %}max-w-5xl{% endblock %}
+{% block ancho %}max-w-5xl{% endblock %}
+
+{% block navegacion %}{% secciones_portal as secciones %}{% include "rentaandes/_nav.html" with actual=seccion movil=False %}{% endblock %}
+
+{% block navegacion_movil %}{% secciones_portal as secciones %}{% include "rentaandes/_nav.html" with actual=seccion movil=True %}{% endblock %}
+
+{% block usuario %}
+  <span class="hidden sm:inline-flex items-center rounded bg-light-surface-container px-2.5 py-1 font-body text-label-md text-light-on-surface">{{ inquilino.nombre }}{% if contrato %} · {{ contrato.propiedad.etiqueta }}{% endif %}</span>
+{% endblock %}

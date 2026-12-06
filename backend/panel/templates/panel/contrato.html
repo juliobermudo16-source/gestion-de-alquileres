@@ -1,0 +1,132 @@
+{% extends "panel/base.html" %}
+{% load rentaandes %}
+
+{% block titulo %}Contrato {{ contrato.codigo }}{% endblock %}
+{% block ancho %}max-w-5xl{% endblock %}
+
+{% block contenido %}
+<div>
+  <a href="{% url 'panel:contratos' %}" class="inline-flex items-center gap-1 font-body text-label-md text-light-primary hover:underline mb-2">
+    <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_back</span><span>Contratos</span>
+  </a>
+  <div class="flex flex-wrap items-center gap-2.5">
+    <h1 class="font-headline text-headline-md sm:text-headline-lg text-light-on-surface">Contrato {{ contrato.codigo }}</h1>
+    {% insignia estado %}
+  </div>
+  <p class="font-body text-body-md text-light-on-surface-variant mt-1">{{ contrato.propiedad.etiqueta }}{% if contrato.propiedad.nombre %} · {{ contrato.propiedad.direccion }}{% endif %}{% if contrato.propiedad.distrito %}, {{ contrato.propiedad.distrito }}{% endif %}</p>
+</div>
+
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-6">
+  <div class="flex items-center justify-between gap-3 mb-4">
+    <h2 class="font-headline text-title-lg text-light-on-surface">Condiciones del contrato</h2>
+    <a href="{% url 'admin:contratos_contrato_change' contrato.pk %}" class="font-body text-label-md text-light-primary hover:underline">Editar</a>
+  </div>
+  <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    <div>
+      <dt class="font-body text-label-md text-light-on-surface-variant">Inquilino</dt>
+      <dd class="mt-1"><a href="{% url 'panel:inquilino' contrato.inquilino_id %}" class="font-headline text-title-md text-light-primary hover:underline">{{ contrato.inquilino.nombre }}</a></dd>
+    </div>
+    <div>
+      <dt class="font-body text-label-md text-light-on-surface-variant">Plazo</dt>
+      <dd class="font-body text-body-md text-light-on-surface tabular-nums mt-1">{{ meses }} meses ({{ contrato.fecha_inicio|date:"d/m/Y" }} al {{ contrato.fecha_fin|date:"d/m/Y" }})</dd>
+    </div>
+    <div>
+      <dt class="font-body text-label-md text-light-on-surface-variant">Cuota inicial</dt>
+      <dd class="font-headline text-title-md text-light-on-surface tabular-nums mt-1">{{ contrato.cuota_inicial|soles }}</dd>
+    </div>
+    <div>
+      <dt class="font-body text-label-md text-light-on-surface-variant">Cuota vigente hoy</dt>
+      <dd class="font-headline text-title-md text-light-on-surface tabular-nums mt-1">{{ importe_actual|soles }}</dd>
+    </div>
+    <div>
+      <dt class="font-body text-label-md text-light-on-surface-variant">Porcentaje de ajuste anual</dt>
+      <dd class="font-body text-body-md text-light-on-surface tabular-nums mt-1">{{ contrato.porcentaje_ajuste|porcentaje }}</dd>
+    </div>
+    <div>
+      <dt class="font-body text-label-md text-light-on-surface-variant">Próxima vigencia de ajuste</dt>
+      <dd class="font-body text-body-md text-light-on-surface tabular-nums mt-1">{% if proximo %}{{ proximo.fecha|date:"d/m/Y" }} ({{ proximo.importe|soles }}){% else %}Sin ajustes pendientes en este contrato{% endif %}</dd>
+    </div>
+    <div>
+      <dt class="font-body text-label-md text-light-on-surface-variant">Día de vencimiento</dt>
+      <dd class="font-body text-body-md text-light-on-surface tabular-nums mt-1">Día {{ contrato.dia_vencimiento }} de cada mes</dd>
+    </div>
+    <div>
+      <dt class="font-body text-label-md text-light-on-surface-variant">Honorarios de administración</dt>
+      <dd class="font-body text-body-md text-light-on-surface tabular-nums mt-1">{{ contrato.porcentaje_honorarios|porcentaje }}</dd>
+    </div>
+    <div>
+      <dt class="font-body text-label-md text-light-on-surface-variant">Propietario</dt>
+      <dd class="font-body text-body-md text-light-on-surface mt-1">{{ contrato.propiedad.propietario.nombre }}</dd>
+    </div>
+  </dl>
+</section>
+
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-6 flex flex-col gap-4">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div>
+      <h2 class="font-headline text-title-lg text-light-on-surface">Historial de ajustes</h2>
+      <p class="font-body text-body-sm text-light-on-surface-variant">Registro histórico: un ajuste registrado no se modifica ni se borra.</p>
+    </div>
+    <span class="inline-flex items-center gap-1.5 rounded-sm bg-light-surface-container px-2.5 py-1 font-body text-label-md text-light-on-surface-variant self-start">
+      <span class="material-symbols-outlined text-body-sm" aria-hidden="true">lock</span><span>Solo lectura</span>
+    </span>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table class="w-full text-left border-collapse">
+      <thead>
+        <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
+          <th class="py-3 pr-4 font-body text-label-md">Fecha de vigencia</th>
+          <th class="py-3 px-4 font-body text-label-md">Cuota anterior</th>
+          <th class="py-3 px-4 font-body text-label-md">Ajuste</th>
+          <th class="py-3 px-4 font-body text-label-md">Nueva cuota</th>
+          <th class="py-3 pl-4 font-body text-label-md">Observación</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-light-outline-variant">
+        <tr>
+          <td class="py-3 pr-4 font-body text-body-md text-light-on-surface tabular-nums">{{ contrato.fecha_inicio|date:"d/m/Y" }}</td>
+          <td class="py-3 px-4 font-body text-body-md text-light-on-surface-variant">—</td>
+          <td class="py-3 px-4 font-body text-body-md text-light-on-surface tabular-nums">0.00 %</td>
+          <td class="py-3 px-4 font-body text-body-md text-light-on-surface font-semibold tabular-nums">{{ contrato.cuota_inicial|soles }}</td>
+          <td class="py-3 pl-4 font-body text-body-md text-light-on-surface-variant">Inicio de contrato</td>
+        </tr>
+        {% for ajuste in ajustes %}
+        <tr>
+          <td class="py-3 pr-4 font-body text-body-md text-light-on-surface tabular-nums">{{ ajuste.fecha_vigencia|date:"d/m/Y" }}</td>
+          <td class="py-3 px-4 font-body text-body-md text-light-on-surface tabular-nums">{{ ajuste.importe_anterior|soles }}</td>
+          <td class="py-3 px-4 font-body text-body-md text-light-on-surface tabular-nums">+{{ ajuste.porcentaje|porcentaje }}</td>
+          <td class="py-3 px-4 font-body text-body-md text-light-on-surface font-semibold tabular-nums">{{ ajuste.importe_nuevo|soles }}</td>
+          <td class="py-3 pl-4 font-body text-body-md text-light-on-surface-variant">Registrado el {{ ajuste.creado|date:"d/m/Y" }}</td>
+        </tr>
+        {% endfor %}
+        {% if proximo %}
+        <tr class="text-light-on-surface-variant">
+          <td class="py-3 pr-4 font-body text-body-md tabular-nums">{{ proximo.fecha|date:"d/m/Y" }}</td>
+          <td class="py-3 px-4 font-body text-body-md tabular-nums">—</td>
+          <td class="py-3 px-4 font-body text-body-md tabular-nums">+{{ contrato.porcentaje_ajuste|porcentaje }}</td>
+          <td class="py-3 px-4 font-body text-body-md tabular-nums">{{ proximo.importe|soles }}</td>
+          <td class="py-3 pl-4 font-body text-body-md">Programado por contrato</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <form method="post" class="flex flex-col sm:flex-row sm:items-end gap-3 rounded border border-light-outline-variant bg-light-surface-container-low p-4">
+    {% csrf_token %}
+    <label class="flex flex-col gap-1.5">
+      <span class="font-body text-label-md text-light-on-surface">Registrar ajuste con vigencia</span>
+      <input type="date" name="fecha_vigencia" value="{% if proximo %}{{ proximo.fecha|date:'Y-m-d' }}{% endif %}" required
+             class="rounded border border-light-outline bg-light-surface-container-lowest px-3.5 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20">
+    </label>
+    <button type="submit" class="rounded border border-light-primary bg-light-surface-container-lowest text-light-primary px-4 py-2.5 font-body text-label-lg hover:bg-light-secondary-container/40">Aplicar {{ contrato.porcentaje_ajuste|porcentaje }}</button>
+    {% if form.errors %}<p class="font-body text-body-sm text-light-error">{% for e in form.fecha_vigencia.errors %}{{ e }} {% endfor %}{{ form.non_field_errors|join:" " }}</p>{% endif %}
+  </form>
+
+  <div class="pt-2 flex flex-wrap gap-3">
+    <a href="{% url 'panel:cuotas' %}" class="rounded bg-light-primary text-light-on-primary px-4 py-2.5 font-body text-label-lg hover:bg-light-primary-container">Ir a cuotas del mes</a>
+    <a href="{% url 'panel:liquidaciones' %}?propietario={{ contrato.propiedad.propietario_id }}" class="rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface px-4 py-2.5 font-body text-label-lg hover:bg-light-surface-container-low">Ver liquidación del propietario</a>
+  </div>
+</section>
+{% endblock %}

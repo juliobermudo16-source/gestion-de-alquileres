@@ -1,23 +1,50 @@
 {% extends "portal/base.html" %}
-{% block contenido %}
-<h1>Mis reclamos</h1>
-<ul>
-{% for reclamo in reclamos %}
-  <li>{{ reclamo.fecha|date:"d/m/Y" }} · {{ reclamo.descripcion }} · <em>{{ reclamo.get_estado_display }}</em></li>
-{% empty %}
-  <li>No tenés reclamos.</li>
-{% endfor %}
-</ul>
+{% load rentaandes %}
 
-<h2>Nuevo reclamo</h2>
-<form method="post">
+{% block titulo %}Mis reclamos{% endblock %}
+
+{% block contenido %}
+<div>
+  <h1 class="font-headline text-headline-md sm:text-headline-lg text-light-on-surface">Mis reclamos de mantenimiento</h1>
+  <p class="font-body text-body-md text-light-on-surface-variant mt-1">Reporta un problema en tu unidad y sigue su estado.</p>
+</div>
+
+<form method="post" class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-6 flex flex-col gap-4">
   {% csrf_token %}
-  {{ form.non_field_errors }}
-  <p><label for="id_contrato">Contrato</label>
-    <select name="contrato" id="id_contrato">
-      {% for contrato in contratos %}<option value="{{ contrato.pk }}">{{ contrato }}</option>{% endfor %}
-    </select></p>
-  <p><label for="id_descripcion">Descripción</label><br><textarea name="descripcion" id="id_descripcion" rows="4">{{ form.descripcion.value|default_if_none:'' }}</textarea>{{ form.descripcion.errors }}</p>
-  <button type="submit">Enviar reclamo</button>
+  <h2 class="font-headline text-title-lg text-light-on-surface">Nuevo reclamo</h2>
+  {% if form.non_field_errors %}<div role="alert" class="rounded border border-light-error bg-light-error-container px-4 py-3 font-body text-body-md text-light-on-error-container">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  {% if contratos|length > 1 %}
+  <label class="flex flex-col gap-1.5">
+    <span class="font-body text-label-md text-light-on-surface">Unidad</span>
+    <select name="contrato" class="rounded border border-light-outline bg-light-surface-container-lowest px-3.5 py-2.5 font-body text-body-md text-light-on-surface">
+      {% for c in contratos %}<option value="{{ c.pk }}"{% if c.pk == contrato.pk %} selected{% endif %}>{{ c.propiedad.etiqueta }}</option>{% endfor %}
+    </select>
+  </label>
+  {% elif contrato %}
+    <input type="hidden" name="contrato" value="{{ contrato.pk }}">
+  {% endif %}
+  <label class="flex flex-col gap-1.5">
+    <span class="font-body text-label-md text-light-on-surface">Describe el problema</span>
+    <textarea name="descripcion" rows="4" required placeholder="Ej. Filtración en el lavadero de la cocina" class="rounded border {% if form.descripcion.errors %}border-light-error{% else %}border-light-outline{% endif %} bg-light-surface-container-lowest px-3.5 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20">{{ form.descripcion.value|default_if_none:'' }}</textarea>
+    {% for e in form.descripcion.errors %}<span class="font-body text-body-sm text-light-error">{{ e }}</span>{% endfor %}
+  </label>
+  <div class="flex justify-end">
+    <button type="submit" class="rounded bg-light-primary text-light-on-primary px-6 py-2.5 font-body text-label-lg hover:bg-light-primary-container">Enviar reclamo</button>
+  </div>
 </form>
+
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-6 flex flex-col gap-3">
+  <h2 class="font-headline text-title-lg text-light-on-surface">Historial</h2>
+  {% for reclamo in reclamos %}
+  <div class="rounded border border-light-outline-variant bg-light-surface-container-low p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div>
+      <span class="font-headline text-title-md text-light-on-surface">REC-{{ reclamo.pk|stringformat:"03d" }} · {{ reclamo.descripcion }}</span>
+      <p class="font-body text-body-sm text-light-on-surface-variant mt-0.5">Registrado el {{ reclamo.fecha|date:"d/m/Y" }} · {{ reclamo.propiedad.etiqueta }}</p>
+    </div>
+    <div class="self-start sm:self-center">{% insignia reclamo.estado %}</div>
+  </div>
+  {% empty %}
+    <p class="font-body text-body-md text-light-on-surface-variant">No tienes reclamos.</p>
+  {% endfor %}
+</section>
 {% endblock %}

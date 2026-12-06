@@ -1,15 +1,24 @@
 # 10. Diseño de interfaz — pantallas en Stitch
 
 - **Herramienta:** Google Stitch (beta)
-- **Proyecto:** "API Integration Setup" (ID `1436555728270875842`)
-- **Estado:** **pendiente**. Las pantallas no aparecen en la cuenta del proyecto ni pudieron descargarse. Hay que generarlas desde la interfaz de Stitch con los prompts de esta página y registrar aquí el ID de cada una.
+- **Proyecto:** "RentaAndes" (ID `15177369258512417273`)
+- **Estado:** **implementado** el 2026-12-06. Las nueve pantallas están en Django con Tailwind y los tokens de Stitch (`backend/templates/rentaandes/_head.html`). Las acciones de alta y edición siguen en el admin de Django (botón «Registros»).
 
-| Pantalla | Requisitos | Estado |
-|---|---|---|
-| Inicio de sesión | RF-28, RNF-20, RNF-36 | Pendiente |
-| Panel del administrador | RF-09, RF-13, RF-14, RF-15, RF-29 | Pendiente |
-| Ficha de inquilino | RF-09, RF-15, RF-24, RF-25 | Pendiente |
-| Pago por transferencia con comprobante | RF-12, RF-23, RNF-19 | Pendiente |
+| # | Pantalla en Stitch | ID | Ruta en el sistema | Plantilla |
+|---|---|---|---|---|
+| 1 | Inicio de sesión | `2796756189842535951` | `/cuenta/ingresar/` | `portal/login.html` |
+| 2 | Panel del administrador | `9409149086052233131` | `/panel/` | `panel/inicio.html` |
+| 3 | Listado y ficha de propiedad | `2578349045874030303` | `/panel/propiedades/` | `panel/propiedades.html` |
+| 4 | Ficha de contrato | `14692136375479843355` | `/panel/contratos/<id>/` | `panel/contrato.html` |
+| 5 | Cuotas del mes | `12259781678124554907` | `/panel/cuotas/` | `panel/cuotas.html` |
+| 6 | Ficha de inquilino | `14692136375479841323` | `/panel/inquilinos/<id>/` | `panel/inquilino.html` |
+| 7 | Portal del inquilino | `13658150642057011128` | `/portal/` | `portal/inicio.html` |
+| 8 | Pago por transferencia | `12783195852004776397` | `/portal/reportar/` | `portal/reportar.html` |
+| 9 | Liquidación mensual del propietario | `4609069055390164638` | `/panel/liquidaciones/` | `panel/liquidaciones.html` |
+
+Pantallas propias sin diseño en Stitch, con el mismo estilo: listado de contratos, listado de inquilinos, «Mis pagos» y «Mis reclamos» del portal.
+
+Los prompts de abajo son los que se usaron de partida.
 
 ## Prompts para copiar y pegar en Stitch
 
@@ -39,15 +48,7 @@ Ficha de inquilino en español para un sistema de gestión de alquileres en Per�
 Pantalla en español para que un inquilino pague por transferencia bancaria en un sistema de gestión de alquileres en Perú, moneda PEN. Muestra el importe exacto a transferir de las cuotas seleccionadas y los datos bancarios de la inmobiliaria con botón Copiar. Formulario para subir el comprobante (PDF o imagen de hasta 5 MB), número de operación, fecha e importe, con aviso de que el pago queda pendiente de validación. Diseño limpio, responsive, accesible (WCAG AA).
 ```
 
-## Registro de IDs
+## Historial
 
-Completar después de generar cada pantalla en la interfaz de Stitch:
-
-| Pantalla | ID en Stitch | Fecha | Verificada visualmente |
-|---|---|---|---|
-| Inicio de sesión | | | No |
-| Panel del administrador | | | No |
-| Ficha de inquilino | | | No |
-| Pago por transferencia con comprobante | | | No |
-
-Historial: el 2026-12-06 se intentó generar estas pantallas por la API. Los IDs que devolvió la API (`9ca2fa51…`, `9b315417…`, `a9f9d482…`, `e547f57b…`) no aparecen en la cuenta del proyecto, así que no se usan.
+- 2026-12-06: un primer intento por la API (proyecto `1436555728270875842`) devolvió IDs que no aparecían en la cuenta; se descartó.
+- 2026-12-06: se generaron las nueve pantallas en el proyecto «RentaAndes» y se implementaron en Django; verificadas en el navegador con los datos de `manage.py cargar_demo`.

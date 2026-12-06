@@ -1,4 +1,7 @@
+from decimal import Decimal
+
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 
@@ -18,7 +21,9 @@ class Propietario(models.Model):
 
 
 class Propiedad(models.Model):
+    nombre = models.CharField(max_length=60, blank=True, help_text="Unidad, por ejemplo «Depto 2B». Opcional.")
     direccion = models.CharField(max_length=200)
+    distrito = models.CharField(max_length=60, blank=True)
     propietario = models.ForeignKey(Propietario, on_delete=models.PROTECT, related_name="propiedades")
     activa = models.BooleanField(default=True)
 
@@ -26,7 +31,12 @@ class Propiedad(models.Model):
         verbose_name_plural = "propiedades"
 
     def __str__(self):
-        return self.direccion
+        return self.etiqueta
+
+    @property
+    def etiqueta(self) -> str:
+        """Nombre corto de la unidad; si no tiene, la dirección."""
+        return self.nombre or self.direccion
 
 
 class Inquilino(models.Model):
@@ -57,13 +67,32 @@ class Contrato(models.Model):
     inquilino = models.ForeignKey(Inquilino, on_delete=models.PROTECT, related_name="contratos")
     fecha_inicio = models.DateField()
     fecha_fin = models.DateField()
-    cuota_inicial = models.DecimalField(max_digits=14, decimal_places=2)
+    cuota_inicial = models.DecimalField(
+        max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
+    )
     porcentaje_ajuste = models.DecimalField(max_digits=5, decimal_places=2)
-    porcentaje_honorarios = models.DecimalField(max_digits=5, decimal_places=2, default=0)
-    dia_vencimiento = models.PositiveSmallIntegerField(default=10)
+    porcentaje_honorarios = models.DecimalField(
+        max_digits=5, decimal_places=2, default=0,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+    )
+    dia_vencimiento = models.PositiveSmallIntegerField(
+        default=10, validators=[MinValueValidator(1), MaxValueValidator(31)]
+    )
 
     def __str__(self):
         return f"{self.propiedad} · {self.inquilino}"
+
+    @property
+    def codigo(self) -> str:
+        return f"CTR-{self.fecha_inicio.year}-{self.pk:03d}"
+
+    def estado_en(self, fecha) -> str:
+        """vigente, por_iniciar o finalizado en la fecha dada."""
+        if fecha < self.fecha_inicio:
+            return "por_iniciar"
+        if fecha > self.fecha_fin:
+            return "finalizado"
+        return "vigente"
 
 
 class AjusteContrato(models.Model):

@@ -77,6 +77,12 @@ class InicioTests(PortalBase):
         respuesta = self.client.get(reverse("portal:inicio"))
         self.assertContains(respuesta, "BCP 191-12345678-0-12")
 
+    def test_muestra_interes_por_mora(self):
+        # La cuota de marzo 2026 venció hace más de un mes: hay mora informativa.
+        respuesta = self.client.get(reverse("portal:inicio"))
+        self.assertGreater(respuesta.context["mora"], 0)
+        self.assertContains(respuesta, "Interés por mora")
+
 
 class ReportarTests(PortalBase):
     def datos(self, **extra):
@@ -121,6 +127,13 @@ class ReportarTests(PortalBase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "ya fue reportado")
         self.assertEqual(Pago.objects.filter(numero_operacion="OP-7781").count(), 1)
+
+    def test_descuenta_lo_ya_reportado_del_importe_a_transferir(self):
+        reportar_transferencia(self.contrato, Decimal("400.00"), date(2026, 3, 9), "OP-1")
+        respuesta = self.client.get(reverse("portal:reportar"))
+        self.assertEqual(respuesta.context["saldo_total"], Decimal("1000.00"))
+        self.assertEqual(respuesta.context["por_transferir"], Decimal("600.00"))
+        self.assertContains(respuesta, "en validación")
 
 
 class AislamientoTests(PortalBase):

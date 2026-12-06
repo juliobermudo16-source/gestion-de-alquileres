@@ -1,0 +1,152 @@
+{% extends "panel/base.html" %}
+{% load rentaandes %}
+
+{% block titulo %}Liquidaciones{% endblock %}
+{% block ancho %}max-w-5xl{% endblock %}
+
+{% block contenido %}
+<div class="flex flex-col gap-4">
+  <div>
+    <h1 class="font-headline text-headline-md sm:text-headline-lg text-light-on-surface">Liquidación mensual del propietario</h1>
+    <p class="font-body text-body-md text-light-on-surface-variant mt-1">{% if propietario %}Propietario: {{ propietario.nombre }} · Período: {{ mes|nombre_mes }} {{ anio }}{% else %}Registra un propietario para empezar.{% endif %}</p>
+  </div>
+  {% if propietarios %}
+  <form method="get" class="flex flex-col sm:flex-row sm:items-end gap-3 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-4">
+    <label class="flex flex-col gap-1 sm:flex-1">
+      <span class="font-body text-label-md text-light-on-surface">Propietario</span>
+      <select name="propietario" class="rounded border border-light-outline bg-light-surface-container-lowest px-3 py-2 font-body text-body-md text-light-on-surface">
+        {% for p in propietarios %}<option value="{{ p.pk }}"{% if p.pk == propietario.pk %} selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="flex flex-col gap-1">
+      <span class="font-body text-label-md text-light-on-surface">Mes</span>
+      <select name="mes" class="rounded border border-light-outline bg-light-surface-container-lowest px-3 py-2 font-body text-body-md text-light-on-surface">
+        {% for m in meses %}<option value="{{ m }}"{% if m == mes %} selected{% endif %}>{{ m|nombre_mes }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="flex flex-col gap-1">
+      <span class="font-body text-label-md text-light-on-surface">Año</span>
+      <input name="anio" type="number" min="2000" max="2100" value="{{ anio }}" class="w-28 rounded border border-light-outline bg-light-surface-container-lowest px-3 py-2 font-body text-body-md text-light-on-surface">
+    </label>
+    <button type="submit" class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-4 py-2 font-body text-label-lg text-light-on-surface hover:bg-light-surface-container-low">Ver</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if not propietario %}
+  {% include "rentaandes/_vacio.html" with icono="person" titulo="No hay propietarios registrados" texto="Las liquidaciones se calculan por propietario." %}
+{% elif not liquidacion %}
+  <section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-8 text-center flex flex-col items-center gap-3">
+    <div class="flex h-12 w-12 items-center justify-center rounded-full bg-light-surface-container text-light-on-surface-variant" aria-hidden="true">
+      <span class="material-symbols-outlined text-headline-md">receipt</span>
+    </div>
+    <h2 class="font-headline text-title-lg text-light-on-surface">No hay liquidación generada para {{ mes|nombre_mes|lower }} {{ anio }}</h2>
+    <p class="font-body text-body-md text-light-on-surface-variant max-w-md">El borrador se calcula con los cobros confirmados del mes, los honorarios de cada contrato y los gastos imputados.</p>
+    <form method="post" action="{% url 'panel:liquidacion_generar' %}">
+      {% csrf_token %}<input type="hidden" name="propietario" value="{{ propietario.pk }}"><input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
+      <button type="submit" class="mt-2 rounded bg-light-primary text-light-on-primary px-5 py-2.5 font-body text-label-lg hover:bg-light-primary-container">Generar borrador</button>
+    </form>
+  </section>
+{% else %}
+  <section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-6 flex flex-col gap-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-light-outline-variant pb-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h2 class="font-headline text-title-lg text-light-on-surface">LIQ-{{ anio }}-{{ mes|stringformat:"02d" }} · {{ mes|nombre_mes }} {{ anio }}</h2>
+          {% insignia liquidacion.estado %}
+        </div>
+        <p class="font-body text-body-sm text-light-on-surface-variant mt-1">{{ propietario.nombre }} · Documento {{ propietario.documento }}</p>
+      </div>
+      <div class="flex flex-wrap gap-2 shrink-0">
+        {% if liquidacion.estado == "borrador" %}
+          <form method="post" action="{% url 'panel:liquidacion_generar' %}">
+            {% csrf_token %}<input type="hidden" name="propietario" value="{{ propietario.pk }}"><input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
+            <button type="submit" class="inline-flex items-center gap-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface px-4 py-2.5 font-body text-label-lg hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">refresh</span><span>Recalcular</span>
+            </button>
+          </form>
+          <form method="post" action="{% url 'panel:liquidacion_estado' liquidacion.pk 'aprobar' %}" onsubmit="return confirm('Una liquidación aprobada ya no se puede modificar. ¿Aprobar?');">
+            {% csrf_token %}
+            <button type="submit" class="inline-flex items-center gap-2 rounded bg-light-primary text-light-on-primary px-5 py-2.5 font-body text-label-lg hover:bg-light-primary-container">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">check_circle</span><span>Aprobar liquidación</span>
+            </button>
+          </form>
+        {% else %}
+          {% if liquidacion.estado == "aprobada" %}
+          <form method="post" action="{% url 'panel:liquidacion_estado' liquidacion.pk 'publicar' %}">
+            {% csrf_token %}
+            <button type="submit" class="inline-flex items-center gap-2 rounded bg-light-primary text-light-on-primary px-5 py-2.5 font-body text-label-lg hover:bg-light-primary-container">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">publish</span><span>Publicar al propietario</span>
+            </button>
+          </form>
+          {% endif %}
+          <a href="{% url 'panel:liquidacion_pdf' liquidacion.pk %}" class="inline-flex items-center gap-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface px-4 py-2.5 font-body text-label-lg hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">picture_as_pdf</span><span>Descargar PDF</span>
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
+            <th class="py-2.5 pr-4 font-body text-label-md">Concepto</th>
+            <th class="py-2.5 px-4 font-body text-label-md">Fecha</th>
+            <th class="py-2.5 pl-4 font-body text-label-md text-right">Importe (PEN)</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-light-outline-variant">
+          {% for cobro in detalle.cobros %}
+          <tr>
+            <td class="py-3 pr-4 font-body text-body-md text-light-on-surface">Alquiler cobrado · {{ cobro.contrato.propiedad.etiqueta }} ({{ cobro.contrato.inquilino.nombre }})</td>
+            <td class="py-3 px-4 font-body text-body-md text-light-on-surface-variant tabular-nums">{{ mes|stringformat:"02d" }}/{{ anio }}</td>
+            <td class="py-3 pl-4 font-body text-body-md text-light-on-surface text-right tabular-nums">{{ cobro.cobrado|soles }}</td>
+          </tr>
+          {% if cobro.honorarios %}
+          <tr>
+            <td class="py-3 pr-4 font-body text-body-md text-light-on-surface">Comisión de administración ({{ cobro.porcentaje_honorarios|porcentaje }}) · {{ cobro.contrato.propiedad.etiqueta }}</td>
+            <td class="py-3 px-4 font-body text-body-md text-light-on-surface-variant tabular-nums">{{ mes|stringformat:"02d" }}/{{ anio }}</td>
+            <td class="py-3 pl-4 font-body text-body-md text-light-error text-right tabular-nums">- {{ cobro.honorarios|soles }}</td>
+          </tr>
+          {% endif %}
+          {% endfor %}
+          {% for gasto in detalle.gastos %}
+          <tr>
+            <td class="py-3 pr-4 font-body text-body-md text-light-on-surface">Gasto · {{ gasto.concepto }} ({{ gasto.propiedad.etiqueta }})</td>
+            <td class="py-3 px-4 font-body text-body-md text-light-on-surface-variant tabular-nums">{{ gasto.fecha|date:"d/m/Y" }}</td>
+            <td class="py-3 pl-4 font-body text-body-md text-light-error text-right tabular-nums">- {{ gasto.importe|soles }}</td>
+          </tr>
+          {% endfor %}
+          {% if not detalle.cobros and not detalle.gastos %}
+          <tr><td colspan="3" class="py-3 font-body text-body-md text-light-on-surface-variant">Sin cobros confirmados ni gastos en el período.</td></tr>
+          {% endif %}
+        </tbody>
+        <tfoot>
+          <tr class="border-t border-light-outline-variant">
+            <td colspan="2" class="py-2 pr-4 font-body text-body-sm text-light-on-surface-variant">Cobrado {{ liquidacion.total_cobrado|soles }} · Gastos {{ liquidacion.total_gastos|soles }} · Honorarios {{ liquidacion.honorarios|soles }}</td>
+            <td></td>
+          </tr>
+          <tr class="border-t-2 border-light-outline-variant">
+            <td colspan="2" class="py-3.5 pr-4 font-headline text-title-md text-light-on-surface">Neto a transferir al propietario</td>
+            <td class="py-3.5 pl-4 font-headline text-title-lg text-light-on-surface text-right tabular-nums">{{ liquidacion.neto|soles }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    {% if liquidacion.estado == "borrador" %}
+      <p class="font-body text-body-sm text-light-on-surface-variant">Si se confirman pagos o se cargan gastos del mes después de generar el borrador, usa «Recalcular».</p>
+    {% endif %}
+  </section>
+{% endif %}
+
+{% for liq in historial %}
+  <a href="?propietario={{ propietario.pk }}&anio={{ liq.anio }}&mes={{ liq.mes }}" class="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-light-surface-container">
+    <div class="flex flex-wrap items-center gap-2.5">
+      <h2 class="font-headline text-title-md text-light-on-surface">LIQ-{{ liq.anio }}-{{ liq.mes|stringformat:"02d" }} · {{ liq.mes|nombre_mes }} {{ liq.anio }}</h2>
+      {% insignia liq.estado %}
+    </div>
+    <span class="font-headline text-title-md text-light-on-surface tabular-nums">{{ liq.neto|soles }}</span>
+  </a>
+{% endfor %}
+{% endblock %}

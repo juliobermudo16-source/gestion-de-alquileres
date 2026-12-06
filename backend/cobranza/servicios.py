@@ -4,12 +4,29 @@ from calendar import monthrange
 from datetime import date
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import DecimalField, Q, Sum, Value
+from django.db.models.functions import Coalesce
 
 from cobranza.calculos import ajustar_importe, estado_cuota, meses_completos_atraso, mora, vencimiento
 from cobranza.models import Cuota, EjecucionTarea, Pago, PagoCuota
 from contratos.models import AjusteContrato, Contrato
+
+CERO = Decimal("0")
+
+
+class OperacionDuplicada(Exception):
+    """El número de operación ya fue reportado (RN-09)."""
+
+
+class PagoInvalido(ValueError):
+    """El pago no cumple las reglas para registrarse o cambiar de estado."""
+
+
+def tasa_mora() -> Decimal:
+    """Interés mensual de mora configurado por la inmobiliaria (RN-04)."""
+    return Decimal(str(settings.MORA_TASA_MENSUAL))
 
 
 def importe_vigente(contrato: Contrato, fecha: date):
@@ -52,39 +69,59 @@ def generar_cuotas_periodo(anio: int, mes: int) -> int:
     return creadas
 
 
-
-
-
-class OperacionDuplicada(Exception):
-    """El número de operación ya fue reportado (RN-09)."""
+def con_pagado(cuotas):
+    """Agrega a cada cuota el campo `pagado` (lo aplicado por pagos confirmados) en una sola consulta."""
+    return cuotas.annotate(
+        pagado=Coalesce(
+            Sum("aplicaciones__importe", filter=Q(aplicaciones__pago__estado="confirmado")),
+            Value(CERO),
+            output_field=DecimalField(max_digits=14, decimal_places=2),
+        )
+    )
 
 
 def saldo_cuota(cuota: Cuota) -> Decimal:
     """Importe de la cuota menos lo aplicado por pagos confirmados."""
     aplicado = PagoCuota.objects.filter(cuota=cuota, pago__estado="confirmado").aggregate(
         total=Sum("importe")
-    )["total"] or Decimal("0")
+    )["total"] or CERO
     return cuota.importe - aplicado
+
+
+def _validar_importe(importe: Decimal) -> None:
+    if importe is None or importe <= 0:
+        raise PagoInvalido("El importe debe ser mayor que cero.")
 
 
 def _aplicar(pago: Pago) -> None:
     """Imputa el pago a las cuotas con saldo, de la más antigua a la más reciente (RN-03)."""
     restante = pago.importe
-    for cuota in Cuota.objects.filter(contrato=pago.contrato).order_by("anio", "mes"):
+    for cuota in con_pagado(Cuota.objects.filter(contrato=pago.contrato)).order_by("anio", "mes"):
         if restante <= 0:
             break
-        saldo = saldo_cuota(cuota)
+        saldo = cuota.importe - cuota.pagado
         if saldo <= 0:
             continue
         monto = min(saldo, restante)
         PagoCuota.objects.create(pago=pago, cuota=cuota, importe=monto)
         restante -= monto
-    pago.excedente = max(restante, Decimal("0"))
+    pago.excedente = max(restante, CERO)
     pago.estado = "confirmado"
     pago.save(update_fields=["excedente", "estado"])
 
 
+def _bloquear(pago: Pago) -> Pago:
+    """Relee el pago con bloqueo de fila: dos confirmaciones simultáneas no lo aplican dos veces."""
+    return Pago.objects.select_for_update().get(pk=pago.pk)
+
+
+def _sincronizar(pago: Pago, actual: Pago) -> None:
+    pago.estado = actual.estado
+    pago.excedente = actual.excedente
+
+
 def registrar_pago_efectivo(contrato, importe: Decimal, fecha: date) -> Pago:
+    _validar_importe(importe)
     with transaction.atomic():
         pago = Pago.objects.create(contrato=contrato, medio="efectivo", importe=importe, fecha=fecha)
         _aplicar(pago)
@@ -93,6 +130,7 @@ def registrar_pago_efectivo(contrato, importe: Decimal, fecha: date) -> Pago:
 
 def reportar_transferencia(contrato, importe: Decimal, fecha: date, numero_operacion: str) -> Pago:
     """Reporta una transferencia. No cambia saldos hasta confirmarla (RN-12)."""
+    _validar_importe(importe)
     if Pago.objects.filter(medio="transferencia", numero_operacion=numero_operacion).exists():
         raise OperacionDuplicada(numero_operacion)
     try:
@@ -110,47 +148,72 @@ def reportar_transferencia(contrato, importe: Decimal, fecha: date, numero_opera
 
 
 def confirmar_pago(pago: Pago) -> None:
-    if pago.estado != "reportado":
-        raise ValueError("Solo se confirma un pago reportado.")
     with transaction.atomic():
-        _aplicar(pago)
+        actual = _bloquear(pago)
+        if actual.estado != "reportado":
+            raise PagoInvalido("Solo se confirma un pago reportado.")
+        _aplicar(actual)
+    _sincronizar(pago, actual)
 
 
 def rechazar_pago(pago: Pago) -> None:
-    if pago.estado != "reportado":
-        raise ValueError("Solo se rechaza un pago reportado.")
-    pago.estado = "rechazado"
-    pago.save(update_fields=["estado"])
+    with transaction.atomic():
+        actual = _bloquear(pago)
+        if actual.estado != "reportado":
+            raise PagoInvalido("Solo se rechaza un pago reportado.")
+        actual.estado = "rechazado"
+        actual.save(update_fields=["estado"])
+    _sincronizar(pago, actual)
 
 
 def anular_pago(pago: Pago) -> None:
     """Anula sin borrar (RF-16). Deja de contar en saldos porque solo cuentan los confirmados."""
-    if pago.estado != "confirmado":
-        raise ValueError("Solo se anula un pago confirmado.")
-    pago.estado = "anulado"
-    pago.save(update_fields=["estado"])
+    with transaction.atomic():
+        actual = _bloquear(pago)
+        if actual.estado != "confirmado":
+            raise PagoInvalido("Solo se anula un pago confirmado.")
+        actual.estado = "anulado"
+        actual.save(update_fields=["estado"])
+    _sincronizar(pago, actual)
+
+
+def mora_cuota(saldo: Decimal, vencimiento_cuota: date, fecha_proceso: date, tasa_mensual: Decimal) -> Decimal:
+    """Mora de una cuota con saldo abierto, por meses completos de atraso (RN-04, PA-08)."""
+    if saldo <= 0:
+        return CERO
+    return mora(saldo, tasa_mensual, meses_completos_atraso(vencimiento_cuota, fecha_proceso))
+
+
+def desglose_deuda(contratos, fecha_proceso: date, tasa_mensual: Decimal) -> dict:
+    """Capital adeudado, mora, saldo a favor y total neto de uno o varios contratos (RF-15)."""
+    capital = CERO
+    total_mora = CERO
+    for cuota in con_pagado(Cuota.objects.filter(contrato__in=contratos)):
+        saldo = cuota.importe - cuota.pagado
+        if saldo > 0:
+            capital += saldo
+            total_mora += mora_cuota(saldo, cuota.fecha_vencimiento, fecha_proceso, tasa_mensual)
+    saldo_favor = Pago.objects.filter(contrato__in=contratos, estado="confirmado").aggregate(
+        total=Sum("excedente")
+    )["total"] or CERO
+    return {
+        "capital": capital,
+        "mora": total_mora,
+        "saldo_favor": saldo_favor,
+        "total": capital + total_mora - saldo_favor,
+    }
 
 
 def deuda_total(contrato, fecha_proceso: date, tasa_mensual: Decimal) -> Decimal:
     """Saldos abiertos + mora − saldo a favor (RF-15)."""
-    total_saldos = Decimal("0")
-    total_mora = Decimal("0")
-    for cuota in contrato.cuotas.all():
-        saldo = saldo_cuota(cuota)
-        if saldo > 0:
-            total_saldos += saldo
-            meses = meses_completos_atraso(cuota.fecha_vencimiento, fecha_proceso)
-            total_mora += mora(saldo, tasa_mensual, meses)
-    saldo_favor = contrato.pagos.filter(estado="confirmado").aggregate(total=Sum("excedente"))["total"] or Decimal("0")
-    return total_saldos + total_mora - saldo_favor
+    return desglose_deuda([contrato], fecha_proceso, tasa_mensual)["total"]
 
 
 def actualizar_estados(fecha_proceso: date) -> int:
     """Recalcula el estado de cada cuota a la fecha de proceso (RF-09, RF-14). Devuelve cuántas cambiaron."""
     cambiadas = 0
-    for cuota in Cuota.objects.all():
-        saldo = saldo_cuota(cuota)
-        nuevo = estado_cuota(cuota.importe, cuota.importe - saldo, fecha_proceso, cuota.fecha_vencimiento)
+    for cuota in con_pagado(Cuota.objects.all()):
+        nuevo = estado_cuota(cuota.importe, cuota.pagado, fecha_proceso, cuota.fecha_vencimiento)
         if nuevo != cuota.estado:
             cuota.estado = nuevo
             cuota.save(update_fields=["estado"])

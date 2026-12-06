@@ -1,0 +1,5 @@
+{# Menú del diseño. Variables: secciones [(clave, nombre, url)], actual, movil. #}
+{% for clave, nombre, url in secciones %}
+  <a href="{{ url }}"{% if actual == clave %} aria-current="page"{% endif %}
+     class="{% if movil %}shrink-0 rounded px-2.5 py-1.5 font-body text-label-md{% else %}rounded px-3 py-2 font-body text-label-lg{% endif %} {% if actual == clave %}bg-light-secondary-container text-light-primary{% else %}text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface{% endif %}">{{ nombre }}</a>
+{% endfor %}

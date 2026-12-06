@@ -1,0 +1,17 @@
+{% extends "rentaandes/base.html" %}
+{% load rentaandes %}
+
+{% block url_inicio %}{% url 'panel:inicio' %}{% endblock %}
+
+{% block navegacion %}{% secciones_panel as secciones %}{% include "rentaandes/_nav.html" with actual=seccion movil=False %}{% endblock %}
+
+{% block navegacion_movil %}{% secciones_panel as secciones %}{% include "rentaandes/_nav.html" with actual=seccion movil=True %}{% endblock %}
+
+{% block usuario %}
+  <span class="hidden sm:inline-flex items-center rounded bg-light-surface-container px-2.5 py-1 font-body text-label-md text-light-on-surface">{% if user.is_superuser %}Administrador{% else %}Operador{% endif %}</span>
+  <a href="{% url 'admin:index' %}" title="Alta y edición de registros"
+     class="hidden sm:inline-flex items-center gap-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-1.5 font-body text-label-md text-light-on-surface hover:bg-light-surface-container-low">
+    <span class="material-symbols-outlined text-title-md" aria-hidden="true">database</span>
+    <span>Registros</span>
+  </a>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "panel/base.html" %}
+{% load rentaandes %}
+
+{% block titulo %}{{ inquilino.nombre }}{% endblock %}
+{% block ancho %}max-w-5xl{% endblock %}
+
+{% block contenido %}
+<div>
+  <a href="{% url 'panel:inquilinos' %}" class="inline-flex items-center gap-1 font-body text-label-md text-light-primary hover:underline mb-2">
+    <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_back</span><span>Inquilinos</span>
+  </a>
+  <div class="flex flex-wrap items-center gap-2.5">
+    <h1 class="font-headline text-headline-md sm:text-headline-lg text-light-on-surface">{{ inquilino.nombre }}</h1>
+    {% if not inquilino.activo %}{% insignia "inactivo" %}{% endif %}
+  </div>
+  <p class="font-body text-body-md text-light-on-surface-variant mt-1">
+    Inquilino{% if contrato %} · {{ contrato.propiedad.etiqueta }} · <a href="{% url 'panel:contrato' contrato.pk %}" class="text-light-primary hover:underline">Contrato {{ contrato.codigo }}</a>{% endif %} · DNI {{ inquilino.documento }}{% if inquilino.telefono %} · {{ inquilino.telefono }}{% endif %}{% if inquilino.email %} · {{ inquilino.email }}{% endif %}
+  </p>
+</div>
+
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-6 flex flex-col gap-5">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="font-headline text-title-lg text-light-on-surface">Estado de deuda total</h2>
+      <p class="font-body text-body-sm text-light-on-surface-variant">Desglose actualizado al {{ hoy|date:"d/m/Y" }}.</p>
+    </div>
+    {% if cuota_abierta %}
+      <a href="{% url 'panel:cuotas' %}?anio={{ cuota_abierta.anio }}&mes={{ cuota_abierta.mes }}&pagar={{ cuota_abierta.pk }}" class="rounded bg-light-primary text-light-on-primary px-4 py-2.5 font-body text-label-lg hover:bg-light-primary-container self-start">Registrar pago</a>
+    {% endif %}
+  </div>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <article class="rounded border border-light-outline-variant bg-light-surface-container-low p-4">
+      <span class="font-body text-label-md text-light-on-surface-variant">Deuda total neta</span>
+      <p class="font-headline text-headline-md text-light-on-surface tabular-nums mt-1">{{ deuda.total|soles }}</p>
+    </article>
+    <article class="rounded border border-light-outline-variant bg-light-surface-container-low p-4">
+      <span class="font-body text-label-md text-light-on-surface-variant">Capital</span>
+      <p class="font-headline text-headline-md text-light-on-surface tabular-nums mt-1">{{ deuda.capital|soles }}</p>
+    </article>
+    <article class="rounded border border-light-outline-variant bg-light-surface-container-low p-4">
+      <span class="font-body text-label-md text-light-on-surface-variant">Mora acumulada</span>
+      <p class="font-headline text-headline-md {% if deuda.mora %}text-light-error{% else %}text-light-on-surface{% endif %} tabular-nums mt-1">{{ deuda.mora|soles }}</p>
+    </article>
+    <article class="rounded border border-light-outline-variant bg-light-surface-container-low p-4">
+      <span class="font-body text-label-md text-light-on-surface-variant">Saldo a favor</span>
+      <p class="font-headline text-headline-md {% if deuda.saldo_favor %}text-light-success{% else %}text-light-on-surface{% endif %} tabular-nums mt-1">{{ deuda.saldo_favor|soles }}</p>
+    </article>
+  </div>
+</section>
+
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-6 flex flex-col gap-4">
+  <h2 class="font-headline text-title-lg text-light-on-surface">Reclamos de mantenimiento</h2>
+  {% for item in reclamos %}{% with r=item.reclamo %}
+  <article class="rounded border border-light-outline-variant bg-light-surface-container-low p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-headline text-title-md text-light-on-surface">REC-{{ r.pk|stringformat:"03d" }} · {{ r.descripcion|truncatechars:70 }}</span>
+        {% insignia r.estado %}
+      </div>
+      <p class="font-body text-body-sm text-light-on-surface-variant mt-1">Reportado: {{ r.fecha|date:"d/m/Y" }} · {{ r.propiedad.etiqueta }}{% if item.ultimo_cambio and item.ultimo_cambio.estado_anterior %} · Último cambio el {{ item.ultimo_cambio.fecha|date:"d/m/Y" }}{% endif %}</p>
+    </div>
+    {% if item.siguiente %}
+      <form method="post" action="{% url 'panel:reclamo_avanzar' r.pk %}" class="shrink-0">
+        {% csrf_token %}<input type="hidden" name="estado" value="{{ item.siguiente }}">
+        <button type="submit" class="inline-flex items-center gap-1.5 rounded border border-light-primary bg-light-surface-container-lowest text-light-primary px-3.5 py-2 font-body text-label-md hover:bg-light-secondary-container/40">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_forward</span>
+          <span>Pasar a {% if item.siguiente == 'en_curso' %}En curso{% elif item.siguiente == 'resuelto' %}Resuelto{% else %}Cerrado{% endif %}</span>
+        </button>
+      </form>
+    {% else %}
+      <span class="font-body text-body-sm text-light-on-surface-variant shrink-0">Cerrado</span>
+    {% endif %}
+  </article>
+  {% endwith %}{% empty %}
+    <p class="rounded border border-dashed border-light-outline-variant p-4 font-body text-body-md text-light-on-surface-variant">Sin reclamos registrados.</p>
+  {% endfor %}
+</section>
+
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-6 flex flex-col gap-4">
+  <h2 class="font-headline text-title-lg text-light-on-surface">Pagos recientes</h2>
+  {% if pagos %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-left border-collapse">
+      <thead>
+        <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
+          <th class="py-2.5 pr-4 font-body text-label-md">Fecha</th>
+          <th class="py-2.5 px-4 font-body text-label-md">Medio</th>
+          <th class="py-2.5 px-4 font-body text-label-md">Operación</th>
+          <th class="py-2.5 px-4 font-body text-label-md">Estado</th>
+          <th class="py-2.5 pl-4 font-body text-label-md text-right">Importe</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-light-outline-variant">
+        {% for pago in pagos %}
+        <tr>
+          <td class="py-3 pr-4 font-body text-body-md text-light-on-surface tabular-nums">{{ pago.fecha|date:"d/m/Y" }}</td>
+          <td class="py-3 px-4 font-body text-body-md text-light-on-surface">{{ pago.get_medio_display }}</td>
+          <td class="py-3 px-4 font-body text-body-md text-light-on-surface-variant tabular-nums">{{ pago.numero_operacion|default:"—" }}</td>
+          <td class="py-3 px-4">{% insignia pago.estado %}</td>
+          <td class="py-3 pl-4 font-body text-body-md text-light-on-surface tabular-nums text-right">{{ pago.importe|soles }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="rounded border border-dashed border-light-outline-variant p-4 font-body text-body-md text-light-on-surface-variant">Todavía no hay pagos de este inquilino.</p>
+  {% endif %}
+</section>
+{% endblock %}

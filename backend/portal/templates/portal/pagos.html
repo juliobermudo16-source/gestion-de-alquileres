@@ -1,19 +1,51 @@
 {% extends "portal/base.html" %}
+{% load rentaandes %}
+
+{% block titulo %}Mis pagos{% endblock %}
+
 {% block contenido %}
-<h1>Mis pagos</h1>
-<table>
-  <thead><tr><th>Fecha</th><th>Operación</th><th>Importe</th><th>Estado</th></tr></thead>
-  <tbody>
-  {% for fila in filas %}
-    <tr>
-      <td>{{ fila.pago.fecha|date:"d/m/Y" }}</td>
-      <td>{{ fila.pago.numero_operacion|default:"Efectivo" }}</td>
-      <td>S/ {{ fila.pago.importe|floatformat:2 }}</td>
-      <td>{{ fila.pago.get_estado_display }}{% if fila.comprobante_url %} · <a href="{{ fila.comprobante_url }}">Ver comprobante</a>{% endif %}</td>
-    </tr>
-  {% empty %}
-    <tr><td colspan="4">Todavía no hay pagos.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+<div>
+  <h1 class="font-headline text-headline-md sm:text-headline-lg text-light-on-surface">Mis pagos</h1>
+  <p class="font-body text-body-md text-light-on-surface-variant mt-1">Pagos en efectivo y transferencias reportadas, con su estado de validación.</p>
+</div>
+
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-6 flex flex-col gap-4">
+  {% if filas %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-left border-collapse">
+      <thead>
+        <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
+          <th class="py-3 pr-4 font-body text-label-md">Fecha</th>
+          <th class="py-3 px-4 font-body text-label-md">Medio</th>
+          <th class="py-3 px-4 font-body text-label-md">Operación</th>
+          <th class="py-3 px-4 font-body text-label-md">Importe</th>
+          <th class="py-3 px-4 font-body text-label-md">Estado</th>
+          <th class="py-3 pl-4 font-body text-label-md text-right">Comprobante</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-light-outline-variant">
+        {% for fila in filas %}{% with pago=fila.pago %}
+        <tr>
+          <td class="py-3.5 pr-4 font-body text-body-md text-light-on-surface tabular-nums">{{ pago.fecha|date:"d/m/Y" }}</td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface">{{ pago.get_medio_display }}</td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface tabular-nums">{{ pago.numero_operacion|default:"—" }}</td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface font-semibold tabular-nums">{{ pago.importe|soles }}</td>
+          <td class="py-3.5 px-4">{% insignia pago.estado %}</td>
+          <td class="py-3.5 pl-4 text-right">
+            {% if fila.comprobante_url %}
+              <a href="{{ fila.comprobante_url }}" class="inline-flex items-center gap-1 font-body text-label-md text-light-primary hover:underline">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">download</span>Ver comprobante
+              </a>
+            {% else %}<span class="font-body text-body-sm text-light-on-surface-variant">—</span>{% endif %}
+          </td>
+        </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="font-body text-body-sm text-light-on-surface-variant">Por seguridad, el enlace del comprobante vence a los 5 minutos. Si venció, recarga esta página.</p>
+  {% else %}
+    {% include "rentaandes/_vacio.html" with icono="receipt_long" titulo="Todavía no registraste pagos" texto="Cuando reportes una transferencia aparecerá aquí con su estado." %}
+  {% endif %}
+</section>
 {% endblock %}

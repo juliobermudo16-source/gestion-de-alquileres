@@ -20,13 +20,16 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-l5xs@cooy51g6jz=w@%b1n=x#inhfsay9v+ilouh%hii)1^ys4'
+# En local se usan estos valores de desarrollo. En despliegue se definen por entorno:
+# DJANGO_SECRET_KEY, DJANGO_DEBUG=0 y DJANGO_ALLOWED_HOSTS="dominio1,dominio2".
+SECRET_KEY = os.environ.get(
+    'DJANGO_SECRET_KEY',
+    'django-insecure-l5xs@cooy51g6jz=w@%b1n=x#inhfsay9v+ilouh%hii)1^ys4',
+)
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [h for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h]
 
 
 # Application definition
@@ -44,6 +47,7 @@ INSTALLED_APPS = [
     'reclamos',
     'portal',
     'documentos',
+    'panel',
 ]
 
 MIDDLEWARE = [
@@ -61,7 +65,7 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -82,7 +86,8 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        # DJANGO_DB_PATH permite usar otra base (por ejemplo, una de demostración).
+        'NAME': os.environ.get('DJANGO_DB_PATH') or BASE_DIR / 'db.sqlite3',
     }
 }
 
@@ -109,7 +114,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'es-pe'
 
 TIME_ZONE = 'America/Lima'
 
@@ -141,10 +146,16 @@ INMOBILIARIA_NOMBRE = os.environ.get("INMOBILIARIA_NOMBRE", "Inmobiliaria (confi
 INMOBILIARIA_RUC = os.environ.get("INMOBILIARIA_RUC", "00000000000")
 
 # Portal del inquilino (RF-12, RF-26). Ingreso y destino después de entrar.
+# El personal (is_staff) va al panel; ver portal.views.IngresoView.
 LOGIN_URL = "/cuenta/ingresar/"
 LOGIN_REDIRECT_URL = "/portal/"
+LOGOUT_REDIRECT_URL = "/cuenta/ingresar/"
 # Cuenta bancaria donde el inquilino transfiere (ADR-005). Completar con la cuenta real.
 INMOBILIARIA_CUENTA = os.environ.get("INMOBILIARIA_CUENTA", "Cuenta bancaria (configurar)")
+INMOBILIARIA_CCI = os.environ.get("INMOBILIARIA_CCI", "")
+
+# Interés mensual de mora en % (RN-04, PA-03). Lo fija la inmobiliaria; 2 % es el valor de los ejemplos del spec.
+MORA_TASA_MENSUAL = os.environ.get("MORA_TASA_MENSUAL", "2")
 
 # Documentos privados (RF-06, RNF-10): fuera de la carpeta pública. En despliegue, bucket privado en R2.
-PRIVATE_MEDIA_ROOT = BASE_DIR / "almacen_privado"
+PRIVATE_MEDIA_ROOT = os.environ.get("DJANGO_PRIVATE_MEDIA") or BASE_DIR / "almacen_privado"

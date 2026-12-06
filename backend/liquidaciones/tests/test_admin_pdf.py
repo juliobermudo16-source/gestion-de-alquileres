@@ -38,3 +38,37 @@ class DescargaAdminTests(TestCase):
         )
         self.assertNotEqual(respuesta.get("Content-Type"), "application/pdf")
         self.assertContains(respuesta, "una sola liquidación")
+
+
+class ProteccionAdminTests(TestCase):
+    """El admin no debe saltarse la inmutabilidad de lo aprobado (RN-10)."""
+
+    def setUp(self):
+        self.client.force_login(
+            get_user_model().objects.create_superuser("admin", "admin@example.test", "clave-de-prueba")
+        )
+        propietario = Propietario.objects.create(nombre="R. Soto", documento="10455667")
+        self.aprobada = Liquidacion.objects.create(propietario=propietario, anio=2026, mes=3, estado="aprobada")
+        self.borrador = Liquidacion.objects.create(propietario=propietario, anio=2026, mes=4, estado="borrador")
+
+    def borrar_seleccion(self, *liquidaciones):
+        self.client.post(
+            reverse("admin:liquidaciones_liquidacion_changelist"),
+            {"action": "delete_selected", "_selected_action": [l.pk for l in liquidaciones], "post": "yes"},
+        )
+
+    def test_borrado_masivo_respeta_aprobadas(self):
+        self.borrar_seleccion(self.aprobada, self.borrador)
+        self.assertTrue(Liquidacion.objects.filter(pk=self.aprobada.pk).exists())
+
+    def test_borrado_masivo_de_borradores(self):
+        self.borrar_seleccion(self.borrador)
+        self.assertFalse(Liquidacion.objects.filter(pk=self.borrador.pk).exists())
+
+    def test_aprobada_no_se_edita_ni_borra(self):
+        cambio = reverse("admin:liquidaciones_liquidacion_change", args=[self.aprobada.pk])
+        self.client.post(cambio, {"propietario": self.aprobada.propietario_id, "anio": 2026, "mes": 9})
+        self.aprobada.refresh_from_db()
+        self.assertEqual(self.aprobada.mes, 3)
+        borrar = reverse("admin:liquidaciones_liquidacion_delete", args=[self.aprobada.pk])
+        self.assertEqual(self.client.post(borrar, {"post": "yes"}).status_code, 403)

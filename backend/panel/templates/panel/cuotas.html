@@ -1,0 +1,113 @@
+{% extends "panel/base.html" %}
+{% load rentaandes %}
+
+{% block titulo %}Cuotas del mes{% endblock %}
+
+{% block contenido %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+  <div>
+    <h1 class="font-headline text-headline-md sm:text-headline-lg text-light-on-surface">Cuotas del mes · {{ mes|nombre_mes }} {{ anio }}</h1>
+    <p class="font-body text-body-md text-light-on-surface-variant mt-1">Control de cobros por estado, saldo, mora y registro de pagos en efectivo.</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2 self-start">
+    <a href="{{ url_previo }}" aria-label="Mes anterior" class="inline-flex items-center rounded border border-light-outline-variant bg-light-surface-container-lowest p-2 text-light-on-surface hover:bg-light-surface-container-low">
+      <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_left</span>
+    </a>
+    {% if not es_mes_actual %}<a href="{% url 'panel:cuotas' %}" class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 font-body text-label-md text-light-on-surface hover:bg-light-surface-container-low">Mes actual</a>{% endif %}
+    <a href="{{ url_siguiente }}" aria-label="Mes siguiente" class="inline-flex items-center rounded border border-light-outline-variant bg-light-surface-container-lowest p-2 text-light-on-surface hover:bg-light-surface-container-low">
+      <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_right</span>
+    </a>
+    <form method="post" action="{% url 'panel:cuotas_generar' %}">
+      {% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
+      <button type="submit" class="inline-flex items-center gap-1.5 rounded border border-light-primary bg-light-surface-container-lowest text-light-primary px-3.5 py-2 font-body text-label-md hover:bg-light-secondary-container/40">
+        <span class="material-symbols-outlined text-body-md" aria-hidden="true">autorenew</span><span>Generar cuotas del mes</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+{% if a_pagar %}{% with cuota=a_pagar.cuota %}
+<section class="rounded-lg border-2 border-light-primary bg-light-surface-container-lowest p-5 sm:p-6 flex flex-col gap-4" aria-label="Registrar pago en efectivo">
+  <div class="flex items-start justify-between gap-4">
+    <div>
+      <h2 class="font-headline text-title-lg text-light-on-surface">Registrar pago en efectivo</h2>
+      <p class="font-body text-body-md text-light-on-surface-variant mt-0.5">{{ cuota.contrato.inquilino.nombre }} · {{ cuota.contrato.propiedad.etiqueta }} · saldo {{ a_pagar.saldo|soles }}{% if a_pagar.mora %} (mora informativa {{ a_pagar.mora|soles }}){% endif %}</p>
+    </div>
+    <a href="?anio={{ anio }}&mes={{ mes }}" aria-label="Cerrar panel de cobro" class="rounded p-1.5 text-light-on-surface-variant hover:bg-light-surface-container">
+      <span class="material-symbols-outlined text-title-lg" aria-hidden="true">close</span>
+    </a>
+  </div>
+  <form method="post" action="{% url 'panel:pago_efectivo' cuota.pk %}" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+    {% csrf_token %}
+    <label class="flex flex-col gap-1.5">
+      <span class="font-body text-label-md text-light-on-surface">Importe recibido (PEN)</span>
+      <input name="importe" type="number" step="0.01" min="0.01" value="{{ form.importe.value|default_if_none:'' }}" required autofocus class="rounded border border-light-outline bg-light-surface-container-lowest px-3.5 py-2.5 font-body text-body-md text-light-on-surface tabular-nums focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20">
+    </label>
+    <label class="flex flex-col gap-1.5">
+      <span class="font-body text-label-md text-light-on-surface">Fecha de cobro</span>
+      <input name="fecha" type="date" value="{{ form.fecha.value|date:'Y-m-d' }}" required class="rounded border border-light-outline bg-light-surface-container-lowest px-3.5 py-2.5 font-body text-body-md text-light-on-surface tabular-nums focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20">
+    </label>
+    <button type="submit" class="rounded bg-light-primary text-light-on-primary px-5 py-2.5 font-body text-label-lg hover:bg-light-primary-container">Confirmar cobro</button>
+  </form>
+  <p class="font-body text-body-sm text-light-on-surface-variant">El pago se imputa a las cuotas con saldo del contrato, de la más antigua a la más reciente. Lo que sobre queda como saldo a favor.</p>
+</section>
+{% endwith %}{% endif %}
+
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-5 sm:p-6 flex flex-col gap-4">
+  <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por estado">
+    {% with base="rounded px-3 py-1.5 font-body text-label-md" activo="bg-light-secondary-container text-light-primary" inactivo="text-light-on-surface-variant hover:bg-light-surface-container-low" %}
+    <a href="?anio={{ anio }}&mes={{ mes }}" class="{{ base }} {% if not estado %}{{ activo }}{% else %}{{ inactivo }}{% endif %}">Todas ({{ total }})</a>
+    <a href="?anio={{ anio }}&mes={{ mes }}&estado=pendiente" class="{{ base }} {% if estado == 'pendiente' %}{{ activo }}{% else %}{{ inactivo }}{% endif %}">Pendiente ({{ conteo.pendiente }})</a>
+    <a href="?anio={{ anio }}&mes={{ mes }}&estado=parcial" class="{{ base }} {% if estado == 'parcial' %}{{ activo }}{% else %}{{ inactivo }}{% endif %}">Parcial ({{ conteo.parcial }})</a>
+    <a href="?anio={{ anio }}&mes={{ mes }}&estado=pagada" class="{{ base }} {% if estado == 'pagada' %}{{ activo }}{% else %}{{ inactivo }}{% endif %}">Pagada ({{ conteo.pagada }})</a>
+    <a href="?anio={{ anio }}&mes={{ mes }}&estado=vencida" class="{{ base }} {% if estado == 'vencida' %}{{ activo }}{% else %}{{ inactivo }}{% endif %}">Vencida ({{ conteo.vencida }})</a>
+    {% endwith %}
+  </div>
+
+  {% if filas %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-left border-collapse">
+      <thead>
+        <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
+          <th class="py-3 pr-4 font-body text-label-md">Inquilino / Unidad</th>
+          <th class="py-3 px-4 font-body text-label-md">Vencimiento</th>
+          <th class="py-3 px-4 font-body text-label-md">Importe</th>
+          <th class="py-3 px-4 font-body text-label-md">Estado</th>
+          <th class="py-3 px-4 font-body text-label-md">Saldo</th>
+          <th class="py-3 px-4 font-body text-label-md">Mora</th>
+          <th class="py-3 pl-4 font-body text-label-md text-right">Acción</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-light-outline-variant">
+        {% for fila in filas %}{% with cuota=fila.cuota %}
+        <tr{% if a_pagar.cuota.pk == cuota.pk %} class="bg-light-secondary-container/30"{% endif %}>
+          <td class="py-3.5 pr-4">
+            <a href="{% url 'panel:inquilino' cuota.contrato.inquilino_id %}" class="font-body text-body-md font-semibold text-light-primary hover:underline">{{ cuota.contrato.inquilino.nombre }}</a>
+            <div class="font-body text-body-sm text-light-on-surface-variant">{{ cuota.contrato.propiedad.etiqueta }}</div>
+          </td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface tabular-nums">{{ cuota.fecha_vencimiento|date:"d/m/Y" }}</td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface tabular-nums">{{ cuota.importe|soles }}</td>
+          <td class="py-3.5 px-4">{% insignia fila.estado %}</td>
+          <td class="py-3.5 px-4 font-body text-body-md text-light-on-surface tabular-nums">{{ fila.saldo|soles }}</td>
+          <td class="py-3.5 px-4 font-body text-body-md tabular-nums {% if fila.mora %}text-light-error{% else %}text-light-on-surface{% endif %}">{{ fila.mora|soles }}</td>
+          <td class="py-3.5 pl-4 text-right">
+            {% if fila.saldo > 0 %}
+              <a href="?anio={{ anio }}&mes={{ mes }}{% if estado %}&estado={{ estado }}{% endif %}&pagar={{ cuota.pk }}" class="inline-flex items-center gap-1.5 rounded bg-light-primary text-light-on-primary px-3.5 py-2 font-body text-label-md hover:bg-light-primary-container">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">payments</span><span>Registrar pago</span>
+              </a>
+            {% else %}
+              <span class="font-body text-label-md text-light-on-surface-variant">Cobrada</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif total %}
+    <p class="rounded border border-dashed border-light-outline-variant p-4 font-body text-body-md text-light-on-surface-variant">No hay cuotas en estado «{{ estado }}» este mes.</p>
+  {% else %}
+    {% include "rentaandes/_vacio.html" with icono="receipt_long" titulo="Sin cuotas emitidas para este mes" texto="Las cuotas se generan cada día con la tarea programada. En local, usa «Generar cuotas del mes»." %}
+  {% endif %}
+</section>
+{% endblock %}

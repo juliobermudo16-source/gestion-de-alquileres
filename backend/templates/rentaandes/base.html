@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}RentaAndes{% endblock %} — RentaAndes</title>
+  {% include "rentaandes/_head.html" %}
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <header class="sticky top-0 z-30 border-b border-light-outline-variant bg-light-surface-container-lowest">
+      <div class="{% block ancho_cabecera %}max-w-7xl{% endblock %} mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-6">
+          <a href="{% block url_inicio %}/{% endblock %}" class="inline-flex items-center gap-2.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <div class="flex h-9 w-9 items-center justify-center rounded bg-light-primary text-light-on-primary" aria-hidden="true">
+              <span class="material-symbols-outlined text-title-lg">apartment</span>
+            </div>
+            <span class="font-headline text-title-md text-light-on-surface">RentaAndes</span>
+          </a>
+          <nav aria-label="Navegación principal" class="hidden md:flex items-center gap-1">
+            {% block navegacion %}{% endblock %}
+          </nav>
+        </div>
+        <div class="flex items-center gap-3">
+          {% block usuario %}{% endblock %}
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="inline-flex items-center gap-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-1.5 font-body text-label-md text-light-on-surface hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">logout</span>
+              <span>Salir</span>
+            </button>
+          </form>
+        </div>
+      </div>
+      <nav aria-label="Navegación móvil" class="md:hidden border-t border-light-outline-variant bg-light-surface-container-low px-4 py-2 flex items-center gap-2 overflow-x-auto">
+        {% block navegacion_movil %}{% endblock %}
+      </nav>
+    </header>
+
+    <main class="flex-1 {% block ancho %}max-w-7xl{% endblock %} w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6">
+      {% if messages %}
+        <div class="flex flex-col gap-2">
+          {% for mensaje in messages %}
+            <div role="status" aria-live="polite"
+                 class="rounded border px-4 py-3 flex items-center gap-2 {% if mensaje.level_tag == 'error' %}border-light-error bg-light-error-container text-light-on-error-container{% elif mensaje.level_tag == 'warning' %}border-light-warning bg-light-warning-container text-light-on-warning-container{% else %}border-light-success bg-light-success-container text-light-on-success-container{% endif %}">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">{% if mensaje.level_tag == 'error' %}error{% elif mensaje.level_tag == 'warning' %}warning{% else %}check_circle{% endif %}</span>
+              <span class="font-body text-body-md">{{ mensaje }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block contenido %}{% endblock %}
+    </main>
+  </div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

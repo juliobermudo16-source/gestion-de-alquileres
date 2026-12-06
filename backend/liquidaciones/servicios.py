@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models import Sum
 
 from cobranza.models import PagoCuota
-from contratos.models import Propietario
+from contratos.models import Contrato, Propietario
 from liquidaciones.models import Gasto, Liquidacion, LiquidacionInmutable
 
 CENTAVO = Decimal("0.01")
@@ -21,8 +21,8 @@ def _rango_mes(anio: int, mes: int):
     return date(anio, mes, 1), date(anio, mes, ultimo)
 
 
-def _cobrado_y_honorarios(propietario: Propietario, inicio: date, fin: date):
-    """Cobrado del período y honorarios por contrato (RN-06). Solo pagos confirmados (RN-12)."""
+def _cobros_por_contrato(propietario: Propietario, inicio: date, fin: date) -> list[dict]:
+    """Cobrado del período y honorarios de cada contrato (RN-06). Solo pagos confirmados (RN-12)."""
     filas = (
         PagoCuota.objects.filter(
             pago__contrato__propiedad__propietario=propietario,
@@ -31,16 +31,36 @@ def _cobrado_y_honorarios(propietario: Propietario, inicio: date, fin: date):
         )
         .values("pago__contrato_id", "pago__contrato__porcentaje_honorarios")
         .annotate(total=Sum("importe"))
+        .order_by("pago__contrato_id")
     )
-    cobrado = Decimal("0")
-    honorarios = Decimal("0")
+    cobros = []
     for fila in filas:
-        total = fila["total"]
-        cobrado += total
-        honorarios += (total * fila["pago__contrato__porcentaje_honorarios"] / Decimal("100")).quantize(
-            CENTAVO, rounding=ROUND_HALF_UP
-        )
-    return cobrado, honorarios
+        porcentaje = fila["pago__contrato__porcentaje_honorarios"]
+        cobros.append({
+            "contrato_id": fila["pago__contrato_id"],
+            "cobrado": fila["total"],
+            "porcentaje_honorarios": porcentaje,
+            "honorarios": (fila["total"] * porcentaje / Decimal("100")).quantize(CENTAVO, rounding=ROUND_HALF_UP),
+        })
+    return cobros
+
+
+def _cobrado_y_honorarios(propietario: Propietario, inicio: date, fin: date):
+    cobros = _cobros_por_contrato(propietario, inicio, fin)
+    return sum((c["cobrado"] for c in cobros), Decimal("0")), sum((c["honorarios"] for c in cobros), Decimal("0"))
+
+
+def detalle_liquidacion(liq: Liquidacion) -> dict:
+    """Renglones que explican los totales de una liquidación: cobros por contrato y gastos."""
+    inicio, fin = _rango_mes(liq.anio, liq.mes)
+    cobros = _cobros_por_contrato(liq.propietario, inicio, fin)
+    contratos = Contrato.objects.select_related("propiedad", "inquilino").in_bulk([c["contrato_id"] for c in cobros])
+    for cobro in cobros:
+        cobro["contrato"] = contratos[cobro["contrato_id"]]
+    gastos = Gasto.objects.filter(
+        propiedad__propietario=liq.propietario, fecha__range=(inicio, fin)
+    ).select_related("propiedad").order_by("fecha", "pk")
+    return {"cobros": cobros, "gastos": list(gastos)}
 
 
 def generar_liquidacion(propietario: Propietario, anio: int, mes: int) -> Liquidacion:

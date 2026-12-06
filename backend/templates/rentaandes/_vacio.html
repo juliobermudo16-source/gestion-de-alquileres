@@ -1,0 +1,8 @@
+{# Estado vacío del diseño. Variables: icono, titulo, texto. #}
+<section class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-8 text-center flex flex-col items-center gap-3">
+  <div class="flex h-12 w-12 items-center justify-center rounded-full bg-light-surface-container text-light-on-surface-variant" aria-hidden="true">
+    <span class="material-symbols-outlined text-headline-md">{{ icono|default:"inbox" }}</span>
+  </div>
+  <h2 class="font-headline text-title-lg text-light-on-surface">{{ titulo }}</h2>
+  {% if texto %}<p class="font-body text-body-md text-light-on-surface-variant max-w-md">{{ texto }}</p>{% endif %}
+</section>

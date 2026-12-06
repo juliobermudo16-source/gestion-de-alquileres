@@ -1,6 +1,7 @@
 # Configuración local con claves de API (nunca al repositorio)
 .mcp.json
 .claude/settings.local.json
+.claude/launch.json
 *.env
 .env*
 
@@ -11,3 +12,5 @@ node_modules/
 *.pyc
 backend/db.sqlite3
 backend/almacen_privado/
+backend/demo.sqlite3
+backend/almacen_demo/

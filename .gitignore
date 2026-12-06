@@ -7,6 +7,7 @@
 # Entorno y archivos generados (el de backend también está en backend/.gitignore)
 backend/.venv/
 __pycache__/
+node_modules/
 *.pyc
 backend/db.sqlite3
 backend/almacen_privado/

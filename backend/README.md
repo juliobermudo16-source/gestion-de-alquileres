@@ -2,6 +2,19 @@
 
 Sistema de gestión de alquileres (Django). Todo corre en tu máquina; el despliegue (Render, Cloudflare, Neon) queda para después.
 
+Desde la raíz del proyecto (`E:\GESTION DE ALQUILERES`) hay scripts de npm que llaman a los comandos de Django:
+
+```powershell
+npm run install:backend   # instala requirements.txt y requirements-dev.txt
+npm run migrate           # aplica migraciones
+npm run superuser         # crea el administrador
+npm run dev               # servidor en http://127.0.0.1:8000
+npm test                  # 106 pruebas del backend
+npm run check             # chequeo del proyecto y de migraciones pendientes
+```
+
+Los mismos comandos sin npm están más abajo.
+
 ## Primera vez
 
 ```powershell

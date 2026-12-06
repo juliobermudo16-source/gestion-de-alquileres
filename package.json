@@ -1,0 +1,14 @@
+{
+  "name": "gestion-de-alquileres",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sistema de gestión de alquileres (Django). Scripts para correr y probar en local.",
+  "scripts": {
+    "dev": "cd backend && .venv\\Scripts\\python.exe manage.py runserver",
+    "test": "cd backend && .venv\\Scripts\\python.exe manage.py test",
+    "check": "cd backend && .venv\\Scripts\\python.exe manage.py check && .venv\\Scripts\\python.exe manage.py makemigrations --check --dry-run",
+    "migrate": "cd backend && .venv\\Scripts\\python.exe manage.py migrate",
+    "superuser": "cd backend && .venv\\Scripts\\python.exe manage.py createsuperuser",
+    "install:backend": "cd backend && .venv\\Scripts\\python.exe -m pip install -r requirements.txt -r requirements-dev.txt"
+  }
+}

@@ -1,0 +1,29 @@
+{% extends "portal/base.html" %}
+{% block contenido %}
+<h1>Hola, {{ inquilino.nombre }}</h1>
+<p>Saldo pendiente: <strong>{{ saldo_texto }}</strong> <small>(sin mora)</small></p>
+
+<h2>Cuotas abiertas</h2>
+{% if cuotas_abiertas %}
+<table>
+  <thead><tr><th>Propiedad</th><th>Período</th><th>Vence</th><th>Saldo</th></tr></thead>
+  <tbody>
+  {% for fila in cuotas_abiertas %}
+    <tr>
+      <td>{{ fila.cuota.contrato.propiedad.direccion }}</td>
+      <td>{{ fila.cuota.mes }}/{{ fila.cuota.anio }}</td>
+      <td>{{ fila.cuota.fecha_vencimiento|date:"d/m/Y" }}</td>
+      <td>S/ {{ fila.saldo|floatformat:2 }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No tenés cuotas pendientes.</p>
+{% endif %}
+
+<h2>Cómo pagar</h2>
+<p>Transferí el importe exacto a la cuenta: <strong>{{ cuenta }}</strong>.</p>
+<p>Luego reportá la transferencia con el número de operación. El pago queda pendiente hasta que la inmobiliaria lo valide.</p>
+<p><a href="{% url 'portal:reportar' %}">Reportar transferencia</a></p>
+{% endblock %}

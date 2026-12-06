@@ -1,0 +1,23 @@
+{% extends "portal/base.html" %}
+{% block contenido %}
+<h1>Mis reclamos</h1>
+<ul>
+{% for reclamo in reclamos %}
+  <li>{{ reclamo.fecha|date:"d/m/Y" }} · {{ reclamo.descripcion }} · <em>{{ reclamo.get_estado_display }}</em></li>
+{% empty %}
+  <li>No tenés reclamos.</li>
+{% endfor %}
+</ul>
+
+<h2>Nuevo reclamo</h2>
+<form method="post">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <p><label for="id_contrato">Contrato</label>
+    <select name="contrato" id="id_contrato">
+      {% for contrato in contratos %}<option value="{{ contrato.pk }}">{{ contrato }}</option>{% endfor %}
+    </select></p>
+  <p><label for="id_descripcion">Descripción</label><br><textarea name="descripcion" id="id_descripcion" rows="4">{{ form.descripcion.value|default_if_none:'' }}</textarea>{{ form.descripcion.errors }}</p>
+  <button type="submit">Enviar reclamo</button>
+</form>
+{% endblock %}

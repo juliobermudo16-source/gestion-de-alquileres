@@ -1,0 +1,19 @@
+{% extends "portal/base.html" %}
+{% block contenido %}
+<h1>Mis pagos</h1>
+<table>
+  <thead><tr><th>Fecha</th><th>Operación</th><th>Importe</th><th>Estado</th></tr></thead>
+  <tbody>
+  {% for fila in filas %}
+    <tr>
+      <td>{{ fila.pago.fecha|date:"d/m/Y" }}</td>
+      <td>{{ fila.pago.numero_operacion|default:"Efectivo" }}</td>
+      <td>S/ {{ fila.pago.importe|floatformat:2 }}</td>
+      <td>{{ fila.pago.get_estado_display }}{% if fila.comprobante_url %} · <a href="{{ fila.comprobante_url }}">Ver comprobante</a>{% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="4">Todavía no hay pagos.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,12 @@
+# Configuración local con claves de API (nunca al repositorio)
+.mcp.json
+.claude/settings.local.json
+*.env
+.env*
+
+# Entorno y archivos generados (el de backend también está en backend/.gitignore)
+backend/.venv/
+__pycache__/
+*.pyc
+backend/db.sqlite3
+backend/almacen_privado/

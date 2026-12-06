@@ -1,0 +1,18 @@
+{% extends "portal/base.html" %}
+{% block contenido %}
+<h1>Reportar transferencia</h1>
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <p><label for="id_contrato">Contrato</label>
+    <select name="contrato" id="id_contrato">
+      {% for contrato in contratos %}<option value="{{ contrato.pk }}">{{ contrato }}</option>{% endfor %}
+    </select>
+    {{ form.contrato.errors }}</p>
+  <p><label for="id_importe">Importe (S/)</label> <input name="importe" id="id_importe" value="{{ form.importe.value|default_if_none:'' }}">{{ form.importe.errors }}</p>
+  <p><label for="id_fecha">Fecha de la transferencia</label> <input type="date" name="fecha" id="id_fecha" value="{{ form.fecha.value|default_if_none:'' }}">{{ form.fecha.errors }}</p>
+  <p><label for="id_numero_operacion">Número de operación</label> <input name="numero_operacion" id="id_numero_operacion" value="{{ form.numero_operacion.value|default_if_none:'' }}">{{ form.numero_operacion.errors }}</p>
+  <p><label for="id_comprobante">Comprobante (PDF, PNG o JPEG, hasta 5 MB)</label> <input type="file" name="comprobante" id="id_comprobante" accept=".pdf,.png,.jpg,.jpeg">{{ form.comprobante.errors }}</p>
+  <button type="submit">Enviar reporte</button>
+</form>
+{% endblock %}

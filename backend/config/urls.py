@@ -19,11 +19,12 @@ from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
 from cobranza import views as cobranza_views
+from portal.views import IngresoView
 
 urlpatterns = [
     path('api/tareas/diarias/', cobranza_views.tarea_diaria),
     path('admin/', admin.site.urls),
-    path('cuenta/ingresar/', auth_views.LoginView.as_view(template_name='portal/login.html'), name='login'),
+    path('cuenta/ingresar/', IngresoView.as_view(), name='login'),
     path('cuenta/salir/', auth_views.LogoutView.as_view(), name='logout'),
     path('portal/', include('portal.urls')),
     path('documentos/', include('documentos.urls')),

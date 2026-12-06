@@ -33,6 +33,13 @@ class IngresoTests(TestCase):
         respuesta = self.client.post(self.url, {"username": "rivas", "password": "clave-de-prueba-123"})
         self.assertRedirects(respuesta, "/portal/", fetch_redirect_response=False)
 
+    # Administrador sin inquilino vinculado: va al admin, no a un 403 del portal
+    def test_staff_sin_inquilino_va_al_admin(self):
+        self.usuario.is_staff = True
+        self.usuario.save()
+        respuesta = self.client.post(self.url, {"username": "rivas", "password": "clave-de-prueba-123"})
+        self.assertRedirects(respuesta, "/admin/", fetch_redirect_response=False)
+
     # CA-N04
     def test_sin_elementos_de_prototipo(self):
         respuesta = self.client.get(self.url)

@@ -2,10 +2,12 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from cobranza.models import Cuota, Pago
@@ -24,6 +26,18 @@ def _inquilino(request) -> Inquilino:
         return request.user.inquilino
     except Inquilino.DoesNotExist:
         raise PermissionDenied
+
+
+class IngresoView(LoginView):
+    """Ingreso del portal. Un administrador sin inquilino vinculado va al admin, no a un 403."""
+
+    template_name = "portal/login.html"
+
+    def get_default_redirect_url(self):
+        usuario = self.request.user
+        if usuario.is_staff and not Inquilino.objects.filter(usuario=usuario).exists():
+            return reverse("admin:index")
+        return super().get_default_redirect_url()
 
 
 def _soles(importe: Decimal) -> str:

@@ -13,9 +13,9 @@ Estado al 2026-12-06. Leyenda: **Borrador** = redactado y pendiente de revisión
 | 7 | Interfaz y experiencia de usuario | [Prompts y estado en Stitch](04-diseno-ui/pantallas.md), RNF-18 a RNF-21 | Avance: las nueve pantallas de Stitch implementadas (panel en `/panel/`, portal en `/portal/`) y revisadas en navegador con `cargar_demo`; falta la revisión de accesibilidad (RNF-18 a RNF-21) |
 | 8 | Escalabilidad del frontend y backend | [9.7 Escalado](03-arquitectura/02-arquitectura-bajo-nivel.md) y RNF-15, RNF-16 | Preliminar |
 | 9 | Escalabilidad de base de datos | [9.3 Modelo físico](03-arquitectura/02-arquitectura-bajo-nivel.md) y RNF-17 | Preliminar |
-| 10 | Dominio o subdominio, DNS y CDN | Cloudflare (DNS, proxy, TLS, WAF), [ADR-006](03-arquitectura/adr/ADR-006-servicios-gratuitos.md) | Preliminar; diferido hasta el despliegue (se trabaja en local primero) |
+| 10 | Dominio o subdominio, DNS y CDN | Cloudflare (DNS, proxy, TLS, WAF), [ADR-006](03-arquitectura/adr/ADR-006-servicios-gratuitos.md) | Preparado con subdominio `workers.dev` ([guía](despliegue.md)); falta publicarlo |
 | 11 | Implementación de caché | [9.6 Caché](03-arquitectura/02-arquitectura-bajo-nivel.md): Cloudflare CDN y caché de Django | Preliminar |
-| 12 | CI/CD | GitHub (pruebas), Render (despliegue) y Cloudflare Cron Triggers (tareas); RNF-28 | Diferido: el despliegue se hace cuando el sistema funcione bien en local |
+| 12 | CI/CD | GitHub (pruebas), Render (despliegue) y Cloudflare Cron Triggers (tareas); RNF-28 | Despliegue preparado ([guía](despliegue.md)): Render se actualiza con cada push; falta publicarlo y automatizar las pruebas en GitHub |
 | 13 | Pruebas de carga con k6 | RNF-01 a RNF-03 | Pendiente (requiere despliegue) |
 | 14 | Código fuente y base de datos en GitHub | Repositorio aún no inicializado (ver guía local en [backend/README.md](../backend/README.md)) | Pendiente |
 | 15 | Informe final | Pendiente (se arma al final con los anteriores) | Pendiente |

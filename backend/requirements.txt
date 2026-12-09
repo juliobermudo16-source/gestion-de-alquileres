@@ -1,2 +1,9 @@
 Django==6.1.4
 reportlab==5.1.3
+
+# Despliegue
+dj-database-url==3.1.2
+whitenoise==6.12.0
+psycopg[binary]==3.3.10
+gunicorn==27.0.1; sys_platform != "win32"
+waitress==3.0.2; sys_platform == "win32"

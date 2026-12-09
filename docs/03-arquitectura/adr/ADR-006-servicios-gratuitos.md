@@ -38,7 +38,8 @@ Cloudflare permite ejecutar Python en Workers, pero está en beta. Para usar Dja
 - El tope de 1 GB en Neon obliga a monitoreo (RNF-34).
 - La primera carga tras inactividad puede tardar hasta un minuto (RNF-32).
 - No hay garantía de disponibilidad en el plan gratuito (RNF-04).
-- Sin dominio propio no hay DNS ni CDN de Cloudflare: la app queda en el subdominio de Render.
+- Sin dominio propio, la entrada es un Worker de Cloudflare en `workers.dev`: sirve los estáticos, pasa el resto a Render y ejecuta el cron ([guía](../../despliegue.md)).
+- Mientras no haya R2, los documentos privados se guardan en PostgreSQL, porque el disco de Render gratuito no es permanente.
 
 ## Fuentes consultadas (2026-12-06)
 

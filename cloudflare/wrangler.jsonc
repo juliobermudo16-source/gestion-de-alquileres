@@ -1,0 +1,18 @@
+// Entrada pública del sistema en Cloudflare. Guía: ../docs/despliegue.md
+{
+  "name": "rentaandes",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+
+  // CSS, JS e imágenes: los sirve la red de Cloudflare, sin despertar a Django.
+  // La carpeta la genera publicar.ps1 con collectstatic.
+  "assets": { "directory": "./public" },
+
+  // URL del servicio en Render, sin barra al final. Cámbiala por la tuya.
+  "vars": { "ORIGEN": "https://CAMBIAR.onrender.com" },
+
+  // Tarea diaria (ADR-003): 11:00 UTC = 06:00 en Perú.
+  "triggers": { "crons": ["0 11 * * *"] },
+
+  "observability": { "enabled": true }
+}

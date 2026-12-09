@@ -14,3 +14,11 @@ backend/db.sqlite3
 backend/almacen_privado/
 backend/demo.sqlite3
 backend/almacen_demo/
+
+# Despliegue: archivos generados
+backend/staticfiles/
+backend/tunel.sqlite3
+backend/tunel.clave
+backend/almacen_tunel/
+cloudflare/public/static/
+cloudflare/.wrangler/

@@ -13,23 +13,41 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+# En local se usan valores de desarrollo. En despliegue (Render o el túnel de Cloudflare)
+# todo se define por entorno; ver docs/despliegue.md.
+def _lista(variable):
+    return [v.strip() for v in os.environ.get(variable, '').split(',') if v.strip()]
 
-# En local se usan estos valores de desarrollo. En despliegue se definen por entorno:
-# DJANGO_SECRET_KEY, DJANGO_DEBUG=0 y DJANGO_ALLOWED_HOSTS="dominio1,dominio2".
-SECRET_KEY = os.environ.get(
-    'DJANGO_SECRET_KEY',
-    'django-insecure-l5xs@cooy51g6jz=w@%b1n=x#inhfsay9v+ilouh%hii)1^ys4',
-)
 
-DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
+# Render define la variable RENDER: ahí la depuración queda apagada aunque falte DJANGO_DEBUG.
+DEBUG = os.environ.get('DJANGO_DEBUG', '0' if 'RENDER' in os.environ else '1') == '1'
 
-ALLOWED_HOSTS = [h for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h]
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('Falta DJANGO_SECRET_KEY: es obligatoria con DJANGO_DEBUG=0.')
+    SECRET_KEY = 'django-insecure-l5xs@cooy51g6jz=w@%b1n=x#inhfsay9v+ilouh%hii)1^ys4'
+
+ALLOWED_HOSTS = _lista('DJANGO_ALLOWED_HOSTS')
+if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
+    ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
+
+# El navegador entra por Cloudflare (workers.dev o el túnel), no por el dominio de Render.
+CSRF_TRUSTED_ORIGINS = _lista('DJANGO_CSRF_ORIGENES')
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 30 * 24 * 60 * 60
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 
 # Application definition
@@ -59,6 +77,9 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+if not DEBUG:
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')  # estáticos en producción
 
 ROOT_URLCONF = 'config.urls'
 
@@ -90,6 +111,15 @@ DATABASES = {
         'NAME': os.environ.get('DJANGO_DB_PATH') or BASE_DIR / 'db.sqlite3',
     }
 }
+
+# En despliegue: PostgreSQL de Neon (ADR-002).
+if os.environ.get('DATABASE_URL'):
+    DATABASES['default'] = dj_database_url.parse(
+        os.environ['DATABASE_URL'],
+        conn_max_age=600,
+        conn_health_checks=True,
+        disable_server_side_cursors=True,  # compatible con el pooler de Neon
+    )
 
 
 # Password validation
@@ -126,7 +156,14 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = os.environ.get('DJANGO_STATIC_ROOT') or BASE_DIR / 'staticfiles'
+
+if not DEBUG:
+    STORAGES = {
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+    }
 
 
 # Email
@@ -157,5 +194,8 @@ INMOBILIARIA_CCI = os.environ.get("INMOBILIARIA_CCI", "")
 # Interés mensual de mora en % (RN-04, PA-03). Lo fija la inmobiliaria; 2 % es el valor de los ejemplos del spec.
 MORA_TASA_MENSUAL = os.environ.get("MORA_TASA_MENSUAL", "2")
 
-# Documentos privados (RF-06, RNF-10): fuera de la carpeta pública. En despliegue, bucket privado en R2.
+# Documentos privados (RF-06, RNF-10): fuera de la carpeta pública.
 PRIVATE_MEDIA_ROOT = os.environ.get("DJANGO_PRIVATE_MEDIA") or BASE_DIR / "almacen_privado"
+
+# El disco de Render gratuito se borra en cada reinicio: ahí los documentos se guardan en la base.
+DOCUMENTOS_EN_BASE = os.environ.get("DOCUMENTOS_EN_BASE", "1" if os.environ.get("DATABASE_URL") else "0") == "1"

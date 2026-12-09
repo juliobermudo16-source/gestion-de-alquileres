@@ -1,15 +1,17 @@
-"""Carga datos de demostración para recorrer el panel y el portal en local.
+"""Carga datos de demostración para recorrer el panel y el portal.
 
-Uso (solo con DEBUG activo y una base sin propiedades):
+Uso (en una base sin propiedades):
 
     python manage.py cargar_demo
+    python manage.py cargar_demo --si-vacia   # si ya hay datos, no hace nada (para despliegues)
 
 Crea dos usuarios de prueba:
 - ``demo-admin`` (personal): entra a /panel/.
 - ``demo-inquilino``: entra a /portal/.
 
-La contraseña de ambos es ``DEMO_PASSWORD`` del entorno o, si no está, ``demo-rentaandes``.
-Son credenciales de prueba: nunca ejecutar este comando en producción.
+La contraseña de ambos es ``DEMO_PASSWORD`` del entorno. En local, si no está, se usa
+``demo-rentaandes``; publicado en internet (``DEBUG`` apagado) es obligatoria, porque la
+contraseña por defecto está a la vista en el repositorio.
 """
 
 import os
@@ -37,6 +39,7 @@ from liquidaciones.servicios import generar_liquidacion
 from reclamos.servicios import ORDEN_ESTADOS, cambiar_estado, crear_reclamo
 
 CONTRASENA_POR_DEFECTO = "demo-rentaandes"
+LARGO_MINIMO_PUBLICO = 12
 PDF_MINIMO = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 
 
@@ -47,15 +50,22 @@ def mover_meses(fecha: date, meses: int) -> date:
 
 
 class Command(BaseCommand):
-    help = "Carga propiedades, contratos, cuotas, pagos y reclamos de ejemplo (solo en desarrollo)."
+    help = "Carga propiedades, contratos, cuotas, pagos y reclamos de ejemplo."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--si-vacia", action="store_true", help="No falla si la base ya tiene datos.")
 
     def handle(self, *args, **opciones):
-        if not settings.DEBUG:
-            raise CommandError("cargar_demo solo corre con DEBUG activo.")
-        if Propiedad.objects.exists():
+        if Propiedad.objects.exists() or User.objects.filter(username__in=["demo-admin", "demo-inquilino"]).exists():
+            if opciones["si_vacia"]:
+                self.stdout.write("La base ya tiene datos: no se carga la demostración.")
+                return
             raise CommandError("La base ya tiene propiedades; usa una base vacía (DJANGO_DB_PATH).")
 
-        contrasena = os.environ.get("DEMO_PASSWORD") or CONTRASENA_POR_DEFECTO
+        contrasena = os.environ.get("DEMO_PASSWORD", "")
+        if not settings.DEBUG and len(contrasena) < LARGO_MINIMO_PUBLICO:
+            raise CommandError(f"Con DEBUG apagado define DEMO_PASSWORD, de {LARGO_MINIMO_PUBLICO} caracteres o más.")
+        contrasena = contrasena or CONTRASENA_POR_DEFECTO
         hoy = date.today()
         with transaction.atomic():
             self._cargar(hoy, contrasena)

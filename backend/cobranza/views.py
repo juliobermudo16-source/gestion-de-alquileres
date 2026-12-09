@@ -15,6 +15,6 @@ def tarea_diaria(request):
         return HttpResponseNotAllowed(["POST"])
     token = settings.TAREAS_TOKEN
     recibido = request.headers.get("Authorization", "")
-    if not token or not hmac.compare_digest(recibido, f"Bearer {token}"):
+    if not token or not hmac.compare_digest(recibido.encode(), f"Bearer {token}".encode()):
         return JsonResponse({"error": "no autorizado"}, status=401)
     return JsonResponse(procesar_tarea_diaria(timezone.localdate()))

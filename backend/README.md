@@ -1,6 +1,6 @@
 # Backend: guía para correr en local
 
-Sistema de gestión de alquileres (Django). Todo corre en tu máquina; el despliegue (Render, Cloudflare, Neon) queda para después.
+Sistema de gestión de alquileres (Django). Todo corre en tu máquina; para publicarlo, ver la [guía de despliegue](../docs/despliegue.md).
 
 Desde la raíz del proyecto (`E:\GESTION DE ALQUILERES`) hay scripts de npm que llaman a los comandos de Django:
 
@@ -50,7 +50,7 @@ $env:DJANGO_PRIVATE_MEDIA = "$PWD\almacen_demo"
 .\.venv\Scripts\python.exe manage.py runserver
 ```
 
-Crea los usuarios `demo-admin` (panel) y `demo-inquilino` (portal). La contraseña está en `contratos/management/commands/cargar_demo.py` (o la que pongas en `DEMO_PASSWORD`). El comando solo corre con `DEBUG` activo y en una base sin propiedades. Cierra la terminal (o borra las dos variables) para volver a tu base normal.
+Crea los usuarios `demo-admin` (panel) y `demo-inquilino` (portal). La contraseña está en `contratos/management/commands/cargar_demo.py` (o la que pongas en `DEMO_PASSWORD`). El comando solo corre en una base sin propiedades; con `DEBUG` apagado exige `DEMO_PASSWORD`. Cierra la terminal (o borra las dos variables) para volver a tu base normal.
 
 ## Pruebas
 
@@ -67,6 +67,9 @@ Crea los usuarios `demo-admin` (panel) y `demo-inquilino` (portal). La contrase�
 | `DJANGO_ALLOWED_HOSTS` | Dominios permitidos, separados por coma | vacío (con `DEBUG` acepta localhost) |
 | `DJANGO_DB_PATH` | Otra base SQLite (por ejemplo, la de demostración) | `backend\db.sqlite3` |
 | `DJANGO_PRIVATE_MEDIA` | Carpeta de comprobantes y documentos | `backend\almacen_privado` |
+| `DJANGO_CSRF_ORIGENES` | Direcciones públicas con `https://`, separadas por coma | vacío |
+| `DATABASE_URL` | PostgreSQL (Neon) en lugar de SQLite | vacío |
+| `DOCUMENTOS_EN_BASE` | `1` guarda los comprobantes en la base | `1` si hay `DATABASE_URL` |
 | `INMOBILIARIA_NOMBRE` | Nombre en los PDF y en la pantalla de pago | `Inmobiliaria (configurar nombre)` |
 | `INMOBILIARIA_RUC` | RUC en los PDF y en la pantalla de pago | `00000000000` |
 | `INMOBILIARIA_CUENTA` | Cuenta que ve el inquilino para transferir | `Cuenta bancaria (configurar)` |

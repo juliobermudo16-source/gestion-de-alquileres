@@ -1,3 +1,4 @@
+import os
 import shutil
 import tempfile
 import time
@@ -13,8 +14,9 @@ from cobranza.models import Pago
 from cobranza.servicios import generar_cuotas_periodo
 from contratos.models import Inquilino, Propietario, Propiedad
 from contratos.servicios import registrar_contrato
-from documentos.models import Documento
+from documentos.models import ArchivoGuardado, Documento
 from documentos.servicios import DocumentoInvalido, guardar_documento, url_firmada, validar_archivo
+from documentos.storage import AlmacenEnBase
 from datetime import date
 from decimal import Decimal
 
@@ -174,3 +176,34 @@ class ComprobanteEnPortalTests(Base):
         ))
         self.assertEqual(respuesta.status_code, 200)
         self.assertFalse(Pago.objects.filter(numero_operacion="OP-9001").exists())
+
+
+class AlmacenEnBaseTests(Base):
+    """En el despliegue gratuito los documentos viven en la base, no en el disco."""
+
+    def setUp(self):
+        super().setUp()
+        parche = mock.patch.object(Documento._meta.get_field("archivo"), "storage", AlmacenEnBase())
+        parche.start()
+        self.addCleanup(parche.stop)
+        self.en_base = guardar_documento("contrato", archivo("otro.pdf", PDF), self.staff, contrato=self.contrato)
+
+    def test_guarda_el_contenido_en_la_base(self):
+        guardado = ArchivoGuardado.objects.get(nombre=self.en_base.archivo.name)
+        self.assertEqual(bytes(guardado.contenido), PDF)
+        self.assertFalse(os.path.exists(os.path.join(self.carpeta, self.en_base.archivo.name)))
+
+    def test_se_descarga_igual(self):
+        self.client.force_login(self.usuario)
+        respuesta = self.client.get(url_firmada(Documento.objects.get(pk=self.en_base.pk)))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(b"".join(respuesta.streaming_content), PDF)
+        self.assertEqual(respuesta["Content-Length"], str(len(PDF)))
+
+    def test_no_tiene_url_directa(self):
+        with self.assertRaises(ValueError):
+            self.en_base.archivo.url
+
+    def test_borrar(self):
+        self.en_base.archivo.storage.delete(self.en_base.archivo.name)
+        self.assertFalse(ArchivoGuardado.objects.exists())

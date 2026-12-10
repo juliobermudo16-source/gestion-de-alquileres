@@ -9,7 +9,7 @@
   "assets": { "directory": "./public" },
 
   // URL del servicio en Render, sin barra al final. Cámbiala por la tuya.
-  "vars": { "ORIGEN": "https://CAMBIAR.onrender.com" },
+  "vars": { "ORIGEN": "https://rentaandes.onrender.com" },
 
   // Tarea diaria (ADR-003): 11:00 UTC = 06:00 en Perú.
   "triggers": { "crons": ["0 11 * * *"] },

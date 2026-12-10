@@ -4,6 +4,10 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
 
+  // Direcciones públicas: el subdominio propio (con DNS y WAF de Cloudflare) y workers.dev de respaldo.
+  "workers_dev": true,
+  "routes": [{ "pattern": "rentaandes.juliosis.lat", "custom_domain": true }],
+
   // CSS, JS e imágenes: los sirve la red de Cloudflare, sin despertar a Django.
   // La carpeta la genera publicar.ps1 con collectstatic.
   "assets": { "directory": "./public" },
@@ -11,8 +15,12 @@
   // URL del servicio en Render, sin barra al final. Cámbiala por la tuya.
   "vars": { "ORIGEN": "https://rentaandes.onrender.com" },
 
-  // Tarea diaria (ADR-003): 11:00 UTC = 06:00 en Perú.
-  "triggers": { "crons": ["0 11 * * *"] },
+  // 11:00 UTC = 06:00 en Perú: tarea diaria (ADR-003).
+  // Cada 10 minutos, de 7:00 a. m. a 11:50 p. m. en Perú: mantiene despierto a Render.
+  "triggers": { "crons": ["0 11 * * *", "*/10 0-4,12-23 * * *"] },
+
+  // Contra robots que prueban contraseñas: 15 intentos de ingreso por minuto y visitante.
+  "ratelimits": [{ "name": "LIMITE_INGRESO", "namespace_id": "1001", "simple": { "limit": 15, "period": 60 } }],
 
   "observability": { "enabled": true }
 }

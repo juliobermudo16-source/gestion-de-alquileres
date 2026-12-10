@@ -84,3 +84,80 @@ test("sin ORIGEN configurado avisa en vez de visitar un sitio ajeno", async () =
   await assert.rejects(worker.fetch(new Request("https://x.workers.dev/"), { ORIGEN: "https://CAMBIAR.onrender.com" }), /ORIGEN/);
   assert.equal(llamadas.length, 0);
 });
+
+test("http pasa a https", async () => {
+  const respuesta = await worker.fetch(new Request("http://rentaandes.ejemplo.workers.dev/panel/?a=1"), ENV);
+  assert.equal(respuesta.status, 301);
+  assert.equal(respuesta.headers.get("Location"), "https://rentaandes.ejemplo.workers.dev/panel/?a=1");
+});
+
+test("las rutas de ataque se cortan sin molestar a Django", async () => {
+  simular(() => new Response("hola"));
+  for (const ruta of ["/.env", "/.git/config", "/wp-login.php", "/admin/x.php"]) assert.equal((await visitar(ruta)).status, 403);
+  assert.equal(llamadas.length, 0);
+});
+
+test("agrega las cabeceras de seguridad", async () => {
+  simular(() => new Response("hola"));
+  const { headers } = await visitar("/panel/");
+  assert.equal(headers.get("X-Content-Type-Options"), "nosniff");
+  assert.match(headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
+});
+
+test("un formulario propio llega a Django como propio; uno ajeno no", async () => {
+  simular(() => new Response("hola"));
+  const propio = "https://rentaandes.ejemplo.workers.dev";
+  await visitar("/portal/", { method: "POST", body: "a=1", headers: { Origin: propio, Referer: propio + "/portal/" } });
+  await visitar("/portal/", { method: "POST", body: "a=1", headers: { Origin: "https://malo.example", Referer: propio + ".malo.example/" } });
+  assert.equal(llamadas[0].solicitud.headers.get("Origin"), "https://alquileres.onrender.com");
+  assert.equal(llamadas[0].solicitud.headers.get("Referer"), "https://alquileres.onrender.com/portal/");
+  assert.equal(llamadas[1].solicitud.headers.get("Origin"), "https://malo.example");
+  assert.equal(llamadas[1].solicitud.headers.get("Referer"), propio + ".malo.example/");
+});
+
+const ingresar = (cuerpo, env, ruta = "/cuenta/ingresar/") =>
+  worker.fetch(new Request(`https://x.workers.dev${ruta}`, { method: "POST", body: new URLSearchParams(cuerpo) }), { ...ENV, ...env });
+
+test("limita los intentos de ingreso", async () => {
+  simular(() => new Response("hola"));
+  const LIMITE_INGRESO = { limit: async () => ({ success: false }) };
+  assert.equal((await ingresar({ a: "1" }, { LIMITE_INGRESO })).status, 429);
+  assert.equal((await ingresar({ a: "1" }, { LIMITE_INGRESO }, "/admin/login/")).status, 429);
+  assert.equal((await ingresar({ a: "1" }, { LIMITE_INGRESO }, "/portal/")).status, 200);
+});
+
+test("si el límite falla, se puede ingresar igual", async () => {
+  simular(() => new Response("hola"));
+  const LIMITE_INGRESO = { limit: async () => { throw new Error("caído"); } };
+  assert.equal((await ingresar({ a: "1" }, { LIMITE_INGRESO })).status, 200);
+});
+
+const TURNSTILE = { TURNSTILE_CLAVE: "publica", TURNSTILE_SECRETO: "secreta" };
+const conVerificacion = (resultado) => simular((s) => (s.url.includes("siteverify") ? resultado() : new Response("hola")));
+
+test("Turnstile: sin marcar la casilla no se ingresa", async () => {
+  conVerificacion(() => Response.json({ success: true }));
+  assert.equal((await ingresar({ username: "a" }, TURNSTILE)).status, 403);
+  assert.equal(llamadas.length, 0);
+});
+
+test("Turnstile: un robot no ingresa y una persona sí", async () => {
+  conVerificacion(() => Response.json({ success: false }));
+  assert.equal((await ingresar({ "cf-turnstile-response": "t" }, TURNSTILE)).status, 403);
+  conVerificacion(() => Response.json({ success: true }));
+  assert.equal((await ingresar({ username: "a", "cf-turnstile-response": "t" }, TURNSTILE)).status, 200);
+  assert.match(await llamadas[0].solicitud.text(), /secret=secreta&response=t/);
+  assert.match(await llamadas[1].solicitud.text(), /username=a/);
+});
+
+test("Turnstile: si Cloudflare no responde, se puede ingresar igual", async () => {
+  conVerificacion(() => { throw new Error("caído"); });
+  assert.equal((await ingresar({ "cf-turnstile-response": "t" }, TURNSTILE)).status, 200);
+});
+
+test("el cron corto solo despierta a Render", async () => {
+  simular(() => new Response("hola"));
+  await worker.scheduled({ cron: "*/10 0-4,12-23 * * *" }, ENV);
+  assert.equal(llamadas[0].solicitud.url, "https://alquileres.onrender.com/cuenta/ingresar/");
+  assert.equal(llamadas[0].solicitud.method, "GET");
+});

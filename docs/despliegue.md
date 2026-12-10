@@ -93,6 +93,14 @@ En Render, cambia `DJANGO_CSRF_ORIGENES` por la URL de `workers.dev`, con `https
 - `/admin/` se ve con estilos: los sirve Cloudflare.
 - En Cloudflare, **Workers → rentaandes → Settings → Triggers** muestra el cron de las 11:00 UTC (06:00 en Perú).
 
+## Qué hace Cloudflare
+
+- **Dirección:** `rentaandes.juliosis.lat` (dominio propio: DNS y WAF de Cloudflare); `workers.dev` queda de respaldo. Se definen en `cloudflare/wrangler.jsonc`.
+- **Seguridad:** fuerza HTTPS, corta rutas de ataque (`/.env`, `*.php`), agrega cabeceras y permite 15 intentos de ingreso por minuto y visitante.
+- **Caché:** los estáticos se guardan una semana (`cloudflare/public/_headers`); las páginas con datos privados, nunca.
+- **Cron:** tarea diaria a las 6:00 a. m. y una visita cada 10 minutos, de 7:00 a. m. a 11:50 p. m., para que Render no se duerma.
+- **Turnstile:** programado pero apagado. Se enciende con la variable `TURNSTILE_CLAVE` y el secreto `TURNSTILE_SECRETO`.
+
 ## Límites del plan gratuito
 
 - Render se duerme tras 15 minutos sin visitas y tarda cerca de un minuto en despertar. Ábrelo unos minutos antes de exponer.

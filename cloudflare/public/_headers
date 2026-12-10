@@ -1,0 +1,4 @@
+# Los estáticos se guardan una semana en el navegador y en la red de Cloudflare.
+/static/*
+  Cache-Control: public, max-age=604800
+  X-Content-Type-Options: nosniff
